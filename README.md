@@ -1,28 +1,44 @@
 # DESHLOK · દેશલોક
 
 **The Indian Open World**  
-Aarambh Interactive · Gujarat, India
+28 States • 8 Union Territories • One World  
+Aarambh Interactive · Gujarat, India  
+Every World Begins Here.  
+Made in India. Built for the World.
 
-## Original browser game backup
+## Play
 
-The archived game still opens under its historical name, Dropline. The six recoverable versions are preserved in order, ending with v6. The working source and all of its runtime assets are in `dist/`. This is a buildless HTML, CSS and JavaScript game. It does not require a package install.
+Serve the contents of `dist/` together over HTTPS or localhost. The map loader fetches JSON on demand, so opening a file directly will not work. No build step is required. The Android package identifier in the brand configuration is a proposal. This repository publishes a landscape browser game.
 
-From the repository root, run the following for a local session.
+1. Choose a sector, team size, weapon and lighting.
+2. **Find match** uses a shared queue for the same location and team size. The first player hosts. It starts with two complete opposing teams of one, two or four people.
+3. For **Private room**, the host shares a seven-character code and keeps the game open. Others join with that code. A room accepts at most 16 players. Seats fill in join order. Wait until every device has loaded the map and both sides have complete teams.
+4. Mark your landing on the minimap, jump, steer, collect supplies and stay inside the ring. Day, rainy night and automatic time use the same clock for all players.
+
+No matchmaking bots or offline substitute. Direct WebRTC connections use PeerJS signalling and STUN. Other participants may learn your network address. Restrictive networks may fail without TURN. The host simulates movement, shots, zone changes and loot and sends snapshots. Leaving removes the player. Closing the host ends the room. This peer-hosted version is not a trusted competitive server. No hosted voice relay or 100-player service is included.
+
+## Coverage
+
+78 separate two-kilometre sectors cover parts of all 36 states and union territories. Select Gujarat to see four Ahmedabad sectors. Ground shapes use real map coordinates. The Sabarmati, Atal Bridge centre line, SG Highway and named BRTS ways appear in their respective sectors. Buildings use sampled OSM outlines, simplified collision, estimated heights when necessary and illustrative façade textures. Cars are parked scenery, plates and storefronts are fictional. Water slows movement. The interior ground plane is level. Elevation informs the outer terrain. NASA imagery is for regional context. This is neither a continuous map of India nor a road navigation product.
+
+See [geographic sources and rebuild steps](data/SOURCES.md). Artwork and the texture atlas use project assets. The radio, controls, weapons and profile storage continue from version 6. Existing local save keys are kept for compatibility. Three legacy test environments are inaccessible in the menu. The private Git history retains the original six revisions. No credentials for hosting, databases or private relays belong in the client or Git.
+
+## Code
+
+- `dist/brand.js`, `game.webmanifest`, `index.html`, `setup.js`, `locale.js`, `india.css` handle branding, selection and controls.
+- `dist/locations.js`, `maps/`, `india.js`, `island.js` load sector data, place cover and supplies and resolve collision.
+- `dist/cities.js`, `render.js`, `scenery.js`, `actors.js`, `overlay.js` draw buildings, roads, water, signs, combatants and HUD.
+- `dist/game.js`, `match.js`, `network.js` run the client and match protocol.
+
+## Checks
+
+Run from the project root with Node.js 24.
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+node tests/smoke.cjs
+node tests/geography.cjs
+node tests/world.cjs
+node tests/rooms.cjs
 ```
 
-Open <http://127.0.0.1:8080/> in a WebGL-capable browser. Use landscape orientation on a phone. Existing player preferences and progress stay in the browser on the original origin. They are not included in this backup.
-
-## Check the simulation
-
-Run `node tests/smoke.cjs` with Node.js 20 or newer. The tests cover map sizes, weapon choice, solo and squad settings, lighting transitions, manual and automatic parachutes, landing and network state serialization. They do not measure mobile frame rates or test live multiplayer.
-
-## Version history and privacy
-
-Each imported snapshot records its original source commit ID. The backup commit IDs differ because hosting metadata and the bundled PeerJS TURN relay credentials are excluded. The original server and player data are unchanged. The existing peer rooms still use external signaling and STUN. Connections on restrictive networks may require a separately configured TURN service. Do not place long-lived credentials in client files.
-
-The ZIP edition includes a Git bundle with six archive tags and a standalone HTML copy of v6. To restore the full sanitized history, run `git clone DESHLOK.bundle DESHLOK` from the extracted ZIP folder. To verify the extracted files, run `sha256sum -c SHA256SUMS`. Keep the original bundle separate from the restored working tree.
-
-The hosted source ends at v6. It contains the existing browser simulation and peer-hosted rooms with AI participants. A subsequent unsaved experimental build, a dedicated multiplayer server and a nationwide world are outside this archive.
+These cover the v6 regression harness, map inputs, meshes, drop logic and the host and client protocol with in-process transport. They do not measure frame rates or certify inter-device connectivity.

@@ -45,27 +45,11 @@ function silhouette(i){
  if(i===4)s+=path('M50 16V7H83V16H80V10H54V16Z',dark);
  return s+'</g></svg>';
 }
-const mapsCache=[];
-function preview(i,night){
- const key=i+3*Number(night);
- if(mapsCache[key])return mapsCache[key];
- const canvas=document.createElement('canvas'),w=390,h=204;
- canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext('2d'),g=new D.Match(57,true,{map:i,night});
- const gradient=ctx.createLinearGradient(0,0,0,h*.4);
- (night?['#061120','#0c233d','#173759','#2f5468']:D.maps[i].sky).forEach((color,n)=>gradient.addColorStop(n/3,color));ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
- const eye=g.me;Object.assign(eye,{air:0,x:-1,z:-48,y:0,yaw:.32,pitch:-.27});
- const cam=D.setCamera(g.camera(),w,h);cam.x=-7;cam.y=19;cam.z=-58;cam.alt=0;
- const scene=D.landscape(g.map,{x:0,y:12,z:0,preview:true});
- const cpu=new D.Scanline(document.createElement('canvas'));cpu.canvas.width=w;cpu.canvas.height=h;cpu.resize(w,h);
- cpu.render(cam,scene,new D.Mesh());ctx.drawImage(cpu.canvas,0,0);
- mapsCache[key]=canvas;return canvas;
-}
 function lightTitle(mode){
  return t(mode==='auto'?'Auto':mode==='night'?'Rainy night':'Day');
 }
 function mapTitle(opts){
- return [D.maps[opts.map].name,opts.km+' km',t(opts.squad?'Squad':'Solo'),lightTitle(D.lightMode(opts.lighting,opts.night))].join(' · ');
+ return [D.India.tile(opts.arena).poi,t(D.India.teamName(opts.teamSize)),lightTitle(D.lightMode(opts.lighting,opts.night))].join(' · ');
 }
 function highlight(group,mode,locked=false){
  for(const b of group.querySelectorAll('[data-light]')){
@@ -73,74 +57,123 @@ function highlight(group,mode,locked=false){
   b.disabled=locked;
  }
 }
-function mapImage(i,mode){
- if(mode!=='auto')return preview(i,mode==='night');
- if(mapsCache[i+6])return mapsCache[i+6];
- const day=preview(i,false),night=preview(i,true);
- const c=document.createElement('canvas');c.width=day.width;c.height=day.height;
- const ctx=c.getContext('2d');ctx.drawImage(day,0,0);
- ctx.beginPath();ctx.moveTo(224,0);ctx.lineTo(390,0);ctx.lineTo(390,204);ctx.lineTo(154,204);ctx.clip();ctx.drawImage(night,0,0);
- return mapsCache[i+6]=c;
-}
 function setup(prefs,apply){
- const sizes=[...document.querySelectorAll('#sizes button')];
- sizes.forEach((b,i)=>b.onclick=()=>{prefs.km=i?4:2;labels();apply()});
- const controls=document.querySelectorAll('#lights button,#homeLights button');
- for(const b of controls)b.onclick=()=>{
-  if(b.dataset.light===prefs.lighting)return;
-  prefs.lighting=b.dataset.light;labels();apply();
-  if(b.closest('#lights')){
-   // Keep the three map buttons and their current selection stable during a tap.
-   [...$('choices').children].forEach((el,i)=>el.firstElementChild.replaceWith(mapImage(i,prefs.lighting)));
+ const {rows,tile,draw,ensure,teamName}=D.India;
+ const tabs=document.querySelectorAll('.tabs button'),brand=GameBrand;
+ const current=()=>tile(prefs.arena);
+ const title=document.querySelector('.hero h1');
+ title.setAttribute('aria-label',brand.name);
+ title.append(brand.name.slice(0,4),Object.assign(document.createElement('span'),{textContent:brand.name.slice(4)}));
+ $('studio').lastElementChild.textContent=brand.developer;
+ $('subtitle').textContent=brand.subtitle;
+ $('byline').textContent=[brand.name,brand.local,brand.tagline,brand.developer,brand.origin,brand.identity].join(' · ');
+ const intro=$('intro');
+ intro.querySelector('strong').textContent=brand.developer+' Presents';
+ intro.querySelector('span').textContent=brand.studio;
+ const skip=()=>{intro.hidden=true};
+ try{
+  if(!sessionStorage.getItem('deshlok.intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   sessionStorage.setItem('deshlok.intro','1');intro.hidden=false;intro.onclick=skip;setTimeout(skip,1800);
   }
+ }catch{}
+ for(const b of document.querySelectorAll('#homeLights button'))b.onclick=()=>{
+  prefs.lighting=b.dataset.light;labels();apply();
  };
- const tabs=document.querySelectorAll('.tabs button');
+ let turn=0;
  function labels(){
-  sizes.forEach((b,i)=>b.setAttribute('aria-pressed',prefs.km===(i?4:2)));
-  highlight($('homeLights'),prefs.lighting);highlight($('lights'),prefs.lighting);
-  $('lobby').dataset.light=prefs.lighting;
-  $('maplabel').textContent=t('Map')+' · '+prefs.km+' km';
-  $('levelname').textContent=D.maps[prefs.map].name;
-  $('teamname').textContent=t(prefs.squad?'Squad':'Solo');
-  const gun=D.weapons[prefs.gun];
+  highlight($('homeLights'),prefs.lighting);$('lobby').dataset.light=prefs.lighting;
+  $('maplabel').textContent=t('Map')+' · 2 km';$('teamname').textContent=t(teamName(prefs.teamSize));
+  const row=current(),gun=D.weapons[prefs.gun];
+  $('levelname').textContent=row.city;$('placeTag').textContent=row.poi;
+  $('stateTag').textContent=row.state+'  /  '+row.code;
+  $('coordTag').textContent=row.lat.toFixed(4)+'° N  '+row.lon.toFixed(4)+'° E';
   $('armname').textContent=gun.name+' '+gun.type;
   $('configroom').firstElementChild.textContent=mapTitle(prefs)+' · '+gun.name;
+  const canvas=$('sector').querySelector('canvas');
+  ensure(row.id).then(d=>{if(current()===row)draw(canvas.getContext('2d'),d,164)}).catch(()=>{if(current()===row)$('coordTag').textContent='Map unavailable · Retry'});
  }
+ function select(row){
+  const ticket=++turn,ctx=$('streetGrid').getContext('2d');
+  $('equip').disabled=true;
+  $('mapError').textContent=t('Loading battleground…');$('mapError').hidden=false;
+  $('regionLabel').textContent=row.state+' · 2 × 2 km';
+  $('locationName').textContent=row.city+' / '+row.poi;
+  $('ll').textContent=row.lat.toFixed(5)+'° N  '+row.lon.toFixed(5)+'° E';
+  $('coverage').textContent=t('{0} road sections · {1} buildings',row.roads,row.buildings)+' · '+row.stamp+' '+String.fromCharCode(10)+(row.buildings<150?t('Sparse building data.')+' ':row.mapped>row.buildings?t('Some buildings omitted.')+' ':'')+t('Partial coverage. Estimated heights and façades. Flat play area.');
+  $('osmLink').href='maps/'+row.id+'.json';
+  $('earthPreview').hidden=true;
+  ctx.clearRect(0,0,640,640);
+  for(const b of $('towns').children)b.setAttribute('aria-pressed',b.dataset.id===row.id);
+  ensure(row.id).then(g=>{
+   if(turn!==ticket)return;
+   prefs.arena=row.id;prefs.map=g.eco==='dry'?2:0;apply();labels();
+   draw(ctx,g,640);
+   ctx.strokeStyle='#f7eabc42';ctx.lineWidth=1;
+   for(let i=0;i<=640;i+=160){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,640);ctx.moveTo(0,i);ctx.lineTo(640,i);ctx.stroke()}
+   ctx.strokeStyle='#ffc83d';ctx.lineWidth=4;ctx.beginPath();ctx.arc(320,320,13,0,Math.PI*2);ctx.stroke();
+   $('mapError').hidden=true;$('equip').disabled=false;
+   if(!g.sat)return;
+   const img=new Image();img.onload=()=>{
+    if(turn!==ticket)return;
+    const c=$('modis').getContext('2d');c.drawImage(img,0,0);
+    c.beginPath();c.arc(g.sat[1]*256,g.sat[2]*256,12,0,Math.PI*2);
+    c.lineWidth=9;c.strokeStyle='#141c1e';c.stroke();c.lineWidth=5;c.strokeStyle='#ffca52';c.stroke();$('earthPreview').hidden=false;
+   };img.src='data:image/jpeg;base64,'+g.sat[0];
+  }).catch(()=>{if(turn===ticket)$('mapError').textContent='Map unavailable · Select again'});
+ }
+ const region=$('region'),search=$('searchSector');
+ function filter(){
+  const q=search.value.trim().toLowerCase(),list=$('towns');list.replaceChildren();
+  for(const r of rows){
+   if(region.value&&r.state!==region.value||![r.state,r.city,r.poi,r.code].join(' ').toLowerCase().includes(q))continue;
+   const b=document.createElement('button');b.dataset.id=r.id;b.type='button';
+   b.append(Object.assign(document.createElement('strong'),{textContent:r.city}),Object.assign(document.createElement('small'),{textContent:r.poi+' · '+r.code}));
+   b.setAttribute('aria-pressed',r.id===prefs.arena);b.onclick=()=>select(r);list.append(b)
+  }
+  if(!list.childElementCount)list.textContent=t('No matching sector');
+  list.scrollTop=0;
+ }
+ region.onchange=()=>{search.value='';filter();if($('towns').firstElementChild)$('towns').firstElementChild.click()};
+ search.oninput=()=>{region.value='';filter()};
  function choose(tab){
-  $('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
-  const box=$('choices');box.replaceChildren();box.className=['maps','modes','weapons'][tab];
+  turn++;$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
+  const box=$('choices');box.replaceChildren();box.hidden=tab===0;box.className=['maps','modes','weapons'][tab];
   tabs.forEach((el,j)=>el.setAttribute('aria-pressed',j===tab));
-  const current=[prefs.map,Number(prefs.squad),prefs.gun][tab];
+  if(tab===0){
+   region.replaceChildren(new Option(t('All of India'),''));
+   for(const state of [...new Set(rows.map(r=>r.state))].sort())region.add(new Option(state,state));
+   search.value='';filter();select(current());
+   const active=$('towns').querySelector('[aria-pressed=true]');if(active)$('towns').scrollTop=active.offsetTop-$('towns').offsetTop;
+   return;
+  }
+  const currentIndex=tab===1?[1,2,4].indexOf(prefs.teamSize):prefs.gun;
   const categories=[['AR'],['SMG'],['SR'],['DMR','LMG','SG']];
   const buttons=Array.from($('categories').children);
   let active=categories.findIndex(c=>c.includes(D.weapons[prefs.gun].type));
-  const filter=category=>{
+  const gunFilter=category=>{
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===category));
     Array.from(box.children).forEach((b,n)=>b.hidden=!categories[category].includes(D.weapons[n].type));
   };
-  buttons.forEach((b,i)=>b.onclick=()=>filter(i));
-  const items=[D.maps,['Solo','Squad'],D.weapons][tab];
+  buttons.forEach((b,i)=>b.onclick=()=>gunFilter(i));
+  const items=tab===1?['Solo','Duo','Squad']:D.weapons;
   items.forEach((item,i)=>{
-    const b=document.createElement('button');b.className='option';b.setAttribute('aria-pressed',i===current);
-    if(tab===0){
-     b.appendChild(mapImage(i,prefs.lighting));
-     b.insertAdjacentHTML('beforeend','<div><small>'+t(item.hint)+'</small><strong>'+item.name+'</strong><p>'+t(item.sub)+'</p></div>');
-    }else if(tab===1){
+    const b=document.createElement('button');b.className='option';b.setAttribute('aria-pressed',i===currentIndex);
+    if(tab===1){
      const hero='<svg><use href="#man"/></svg>';
-     b.innerHTML='<span class="teamicon">'+hero.repeat(i?4:1)+'</span><div><strong>'+t(item)+'</strong><p>'+t(i?'Four teams of four. Friends join your squad.':'Every player for themselves. Last survivor wins.')+'</p></div>';
+     b.innerHTML='<span class="teamicon">'+hero.repeat([1,2,4][i])+'</span><div><strong>'+t(item)+'</strong><p>'+t(['Every player for themselves. Last survivor wins.','Two players per team','Four players per team'][i])+'</p></div>';
     }else{
      b.style.setProperty('--paint',item.color);
      b.innerHTML='<div class="gunart">'+silhouette(i)+'</div><div><strong>'+item.name+' <em>'+item.type+'</em></strong><p>'+t(item.desc)+'</p><small>'+item.damage+' '+t('DMG')+'  ·  '+item.cap+' '+t('RDS')+'  ·  '+item.range+' '+t('M')+'</small></div>';
     }
     b.onclick=()=>{
-      if(tab===0)prefs.map=i;else if(tab===1)prefs.squad=i===1;else prefs.gun=i;
+      if(tab===1){prefs.teamSize=[1,2,4][i];prefs.squad=i>0}else prefs.gun=i;
       labels();apply();for(const el of box.children)el.setAttribute('aria-pressed',el===b)
     };
     box.appendChild(b);
-  });if(tab===2)filter(active);
+  });if(tab===2)gunFilter(active);
  }
  tabs.forEach((b,i)=>b.onclick=()=>choose(i));
- labels();return {choose,labels};
+ labels();return {choose,labels,close:()=>{turn++}};
 }
 Object.assign(D,{setup,silhouette,lightTitle,mapTitle,highlight});
 })(globalThis.Drop);

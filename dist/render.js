@@ -179,7 +179,7 @@ function createGpu(gl){
  const fs=(deriv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;
  varying vec3 pos,albedo,local;varying float mat,depth;
  uniform vec3 eye,mist;uniform vec2 size;uniform float mirror,night,alt,moving;
- uniform sampler2D asphalt,wall,signage,reflected,environment,field;
+ uniform sampler2D asphalt,wall,signage,reflected,environment,field,atlas;
  vec3 sky(vec3 d){
   vec2 uv=vec2(atan(d.x,d.z)*.159155+.5,asin(clamp(d.y,-1.,1.))*.31831+.5);
   vec4 h=texture2D(environment,uv);return h.rgb*h.a*8.;
@@ -191,6 +191,11 @@ function createGpu(gl){
   if(dot(V,N)<0.)N=-N;
   vec3 color=albedo;
   bool road=material==1.,paint=material==3.,chrome=material==4.;
+  if(material>=11.&&material<=13.){
+   vec2 uv=fract(vec2(abs(N.x)>.52?pos.z:pos.x,-pos.y)/vec2(material==12.?7.:9.,material==13.?3.3:6.5))*.492+.004;
+   uv+=vec2(material==12.?.5:0.,material==13.?.5:0.);
+   color=mix(color,texture2D(atlas,uv).rgb*(.55+.61*color),.9);
+  }
   if(material==2.){
    vec2 face=vec2(abs(N.x)>.5?pos.z:pos.x,pos.y);
    color*=.38+.72*texture2D(wall,face*.27).rgb;
@@ -286,7 +291,7 @@ function createGpu(gl){
   const u={p};for(const k of names.split(' '))u[k]=gl.getUniformLocation(p,k);return u;
  }
  const common='size focus rt fwd up night environment ';
- const U=program(vs,fs,common+'eye mist mirror alt moving asphalt wall signage reflected field'),P=program(quad,post,common+'blur scene');
+ const U=program(vs,fs,common+'eye mist mirror alt moving asphalt wall signage reflected field atlas'),P=program(quad,post,common+'blur scene');
  const textures=[];
  function tex(n,source){
   const t=textures[n]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,t);
@@ -301,6 +306,16 @@ function createGpu(gl){
   return t;
  }
  surfaces().forEach((s,i)=>tex(i,s));tex(3,skyHDR());tex(6,terrainField());
+ const blank=document.createElement('canvas');blank.width=blank.height=1;
+ blank.getContext('2d').fillStyle='#b9ad99';blank.getContext('2d').fillRect(0,0,1,1);tex(7,blank);
+ const atlasImage=new Image();
+ atlasImage.onload=()=>{
+  if(gl.isContextLost())return;
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,textures[7]);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlasImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ };
+ atlasImage.src='textures.webp';
  function target(n){
    const f=gl.createFramebuffer(),d=gl.createRenderbuffer(),t=tex(n);
    gl.bindFramebuffer(gl.FRAMEBUFFER,f);
@@ -347,7 +362,7 @@ function createGpu(gl){
   }
   use(U);
   gl.uniform3f(U.eye,c.x,c.y,c.z);gl.uniform3f(U.mist,(c.fog>>16)/255,((c.fog>>8)&255)/255,(c.fog&255)/255);
-  gl.uniform1f(U.alt,c.alt);gl.uniform1i(U.field,6);gl.uniform1i(U.asphalt,0);gl.uniform1i(U.wall,1);gl.uniform1i(U.signage,2);
+  gl.uniform1f(U.alt,c.alt);gl.uniform1i(U.field,6);gl.uniform1i(U.atlas,7);gl.uniform1i(U.asphalt,0);gl.uniform1i(U.wall,1);gl.uniform1i(U.signage,2);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
   let sent=false;
   function terrain(pass){
@@ -379,8 +394,18 @@ function createGpu(gl){
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
  };
 }
+let cpuAtlas,atlasPending;
+function loadAtlas(){
+ if(atlasPending||typeof Image==='undefined')return;
+ atlasPending=new Image();atlasPending.onload=()=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
+  const ctx=canvas.getContext('2d');ctx.drawImage(atlasPending,0,0,1024,1024);
+  cpuAtlas=new Uint32Array(ctx.getImageData(0,0,1024,1024).data.buffer);
+ };
+ atlasPending.src='textures.webp';
+}
 class Scanline{
- constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.near=.08;}
+ constructor(canvas){loadAtlas();this.canvas=canvas;this.ctx=canvas.getContext('2d');this.near=.08;}
  resize(w,h){
    this.w=w;this.h=h;this.image=this.ctx.createImageData(w,h);
    this.color=new Uint32Array(this.image.data.buffer);this.depth=new Float32Array(w*h)
@@ -442,7 +467,7 @@ class Scanline{
       col=mix(col,tint,dark);
     }
     col|=0xff000000;
-    if(m.terrain&&(mat===1||mat===2||mat===7||mat===8||mat===9)){
+    if(m.terrain&&(mat===1||mat===2||mat===7||mat===8||mat===9||mat>=11&&mat<=13)){
       col=(col&0xffffff)|((230+mat)<<24);
     }else{
       const haze=clamp(((z0+z1+z2)/3-32)/(530+4070*clamp(c.alt/315,0,1)),0,.97);
@@ -463,12 +488,18 @@ class Scanline{
   for(let y=0,i=0;y<h;y++){
    const v=(h*.5-y)/f,ax=c.fx+c.ux*v,az=c.fz+c.uz*v,ay=c.fy+c.uy*v;
    for(let x=0;x<w;x++,i++){
-    const b=pix[i],tag=b>>>24;
+    let b=pix[i];const tag=b>>>24;
     if(tag===0||tag===255)continue;
     const d=1/dep[i],u=(x-w*.5)/f,X=c.x+(ax+u*c.rx)*d,Z=c.z+(az+u*c.rz)*d;
     const haze=clamp((d-32)*range,0,tag===239?.82:.97);
     let n=0,contrast=1;
-    if(tag===237||tag===239){
+    if(tag>=241&&tag<=243){
+      if(cpuAtlas){
+       const Y=c.y+ay*d,U=Math.floor((X+Z)*(tag===242?73:57))&511,V=Math.floor(-Y*(tag===243?155:79))&511;
+       const pixel=cpuAtlas[(V+(tag===243?512:0))*1024+U+(tag===242?512:0)]&0xffffff;
+       b=mix(b&0xffffff,tone(pixel,1-(c.dark||0)*.56),.82);
+      }
+    }else if(tag===237||tag===239){
       n=(lookup(X*.41,Z*.41)*.95+lookup((X+Z)*2.08,(Z-X)*2.08)*.53)/255;
       if(d<135)n+=lookup(X*17,Z*17)*.0012*(1-d/135);
       if(d<36)n+=lookup(X*228,Z*228)*.0019*(1-d/36);

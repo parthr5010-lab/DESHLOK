@@ -127,7 +127,7 @@ function diver(m,a,accent,close){
 }
 function person(m,a,game,cam){
  const mine=a===game.view,ally=a.team===game.me.team,far=dist(a,cam)>24;
- const accent=mine?paints[0]:ally?0x49e6ff:paints[1+a.i%5],cloth=mine?0x24364c:ally?0x194e68:0x60423c,boot=0x202833,armor=0x32475a,web=0xb88a56;
+ const accent=mine?paints[0]:ally?0x49e6ff:paints[1+a.i%5],cloth=mine?0x414638:ally?0x284847:0x704d38,boot=0x202833,armor=0x373e33,web=0xb88a56;
  if(a.air===2)return diver(m,a,accent,mine||!far);
  const walk=sin(a.stride)*a.move,jump=a.y>.09;
  const base=jump?.025:.037*Math.abs(walk),duck=a.duck||0;
@@ -167,7 +167,8 @@ function person(m,a,game,cam){
  m.taper(0,.82,0,.267,.31,.272,cloth,6,.69,PI/6);
  m.taper(0,1.01,0,.286,.373,.46,armor,8,.66,.394);
  m.taper(0,.987,0,.305,.3,.108,0x202936,8,.68);
- m.taper(0,1.446,0,.241,.224,.144,0x16606a,8,.92);
+ m.taper(0,1.446,0,.241,.224,.144,[0xa34e2c,0x587569,0x876748,0x7f3934][a.i%4],8,.92);
+ if(!far)for(let i=0;i<3;i++)m.box(-.326,1.373-i*.026,.023,.03,.026,.139,[0xef8c2c,0xf6efd8,0x247447][i]);
  m.taper(0,1.531,0,.187,.219,.202,0x17232e,8,.97);
  if(far)m.taper(0,1.65,0,.236,.176,.223,armor,8,1.1);
  else{

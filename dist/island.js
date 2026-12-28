@@ -14,10 +14,11 @@ const maps=[
  {name:'Red Mesa',hint:'Desert canyon',sub:'Tight alleys and stone cover',color:'#ff8b58',sky:['#4f5c91','#d37b5e','#ffab61','#ffdeb1'],fog:0xffb685}
 ];
 class Island{
- constructor(id=0,squad=false,km=2,night=false){
+ constructor(id=0,squad=false,km=2,night=false,geo=null){
    this.id=id;this.info=maps[id];this.km=km===4?4:2;this.night=!!night;
    this.size=this.km*1000;this.edge=this.size/2;
    this.blocks=[];this.buildings=[];this.props=[];this.pickups=[];this.cells=new Map();
+   if(geo){D.India.makeMap(this,geo);return}
    const rand=rng(1274+id*541+this.km),b=this.block.bind(this);
    const names=[
     ['HARBOR','RELAY','OUTPOST','MILL','DEPOT','LIGHTHOUSE','GATE','CAMP','RUINS'],
@@ -96,12 +97,22 @@ class Island{
  outside(x,z,margin){return !this.buildings.some(h=>Math.abs(x-h.x)<h.w/2+margin&&Math.abs(z-h.z)<h.d/2+margin)}
  near(x,z,margin,avoidHouse=true){
    x=clamp(x,2-this.edge,this.edge-2);z=clamp(z,2-this.edge,this.edge-2);
+   if(this.geo&&this.wetAt(x,z)&&this.safe.length){
+    // Redirect water drops to a mapped crossing or the nearest known dry road.
+    const cand=[...this.safe];
+    for(const s of this.bridges){
+     const t=clamp(((x-s.x)*s.dx+(z-s.z)*s.dz)/(s.l*s.l),0,1);
+     const p={x:s.x+t*s.dx,z:s.z+t*s.dz};
+     if(this.open(p.x,p.z,margin))cand.push(p)
+    }
+    return {...cand.reduce((a,b)=>len(a.x-x,a.z-z)<len(b.x-x,b.z-z)?a:b)};
+   }
    for(let i=0;i<4000;i++){
     const a=2.399963*i,r=.42*Math.sqrt(i),u=x+r*cos(a),v=z+r*sin(a);
-    if(!this.open(u,v,margin)||avoidHouse&&!this.outside(u,v,margin))continue;
+    if(!this.open(u,v,margin)||this.wetAt?.(u,v)||avoidHouse&&!this.outside(u,v,margin))continue;
     return {x:u,z:v};
    }
-   return {x:0,z:0};
+   return this.safe?.length?{...this.safe[0]}:{x:0,z:0};
  }
  block(kind,x,z,w,d,h,c){
    const box={kind,x,z,w,d,h,c,l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2};

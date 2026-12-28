@@ -8,10 +8,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="game.webmanifest">
 <meta name="theme-color" content="#081d29">
-<meta name="description" content="Drop into three 3D battlegrounds. Play solo, lead a squad or create a room for up to four friends.">
-<title>Dropline · Battle Royale</title>
+<meta name="description" content="Online Battle Royale on mapped Indian streets. Join a real solo, duo or squad room.">
+<title>DESHLOK · The Indian Open World</title>
+<meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=6lights">
+<link rel="stylesheet" href="style.css?v=7india">
+<link rel="stylesheet" href="india.css?v=7">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -61,41 +63,48 @@
   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
  </div>
+ <div id="studio"><img src="icon.svg" alt=""><span></span></div>
  <section class="hero">
   <div class="kicker"><i></i><svg><use href="#chute"/></svg><i></i> Battle Royale</div>
-  <h1 aria-label="Dropline">DROP<span>LINE</span></h1>
+  <h1></h1>
+  <div id="subtitle"></div>
   <div class="lighting" id="homeLights" role="group" aria-label="Time of day">
     <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
     <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
     <button type="button" data-light="auto"><svg aria-hidden="true"><use href="#autoicon"/></svg>Auto</button>
    </div>
   <div class="options">
-   <button id="level" aria-label="Choose map"><small id="maplabel">Map</small><span id="levelname">Copper Bay</span><svg><use href="#edit"/></svg></button>
+   <button id="level" aria-label="Choose map"><small id="maplabel">Map</small><span id="levelname">Ahmedabad</span><svg><use href="#edit"/></svg></button>
    <button id="team" aria-label="Choose mode"><small>Mode</small><span id="teamname">Solo</span><svg><use href="#edit"/></svg></button>
    <button id="arm" aria-label="Choose weapon"><small>Weapon</small><span id="armname">Ranger AR</span><svg><use href="#edit"/></svg></button>
   </div>
   <div class="actions">
-   <button id="play" class="primary"><svg><use href="#chute"/></svg>Play</button>
-   <button id="friends" class="secondary"><svg><use href="#group"/></svg>Multiplayer</button>
+   <button id="play" class="primary"><svg><use href="#chute"/></svg>Find match</button>
+   <button id="friends" class="secondary"><svg><use href="#group"/></svg>Private room</button>
   </div>
  </section>
- <div class="record"><span class="pilot"><svg><use href="#pilot"/></svg>Ace</span><b></b><svg><use href="#cup"/></svg>Wins <strong id="wins">0</strong><b></b><svg><use href="#scope"/></svg>Best kills <strong id="best">0</strong></div>
+ <button id="sector" aria-label="Choose battleground">
+  <canvas width="164" height="164"></canvas>
+  <span><small id="stateTag"></small><strong id="placeTag"></strong><em id="coordTag"></em></span>
+  <svg><use href="#edit"/></svg>
+ </button>
+ <div class="record"><span class="pilot"><svg><use href="#pilot"/></svg>Aarav</span><b></b><svg><use href="#cup"/></svg>Wins <strong id="wins">0</strong><b></b><svg><use href="#scope"/></svg>Best kills <strong id="best">0</strong></div>
 </main>
-<section id="arena" hidden aria-label="Copper Bay">
+<section id="arena" hidden aria-label="Ahmedabad">
  <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
  <div id="look"></div>
  <div id="hud">
-  <div class="counter"><div>Alive <strong id="left">16</strong></div><div>Kills <strong id="kills">0</strong></div></div>
+  <div class="counter"><div>Alive <strong id="left">0</strong></div><div>Kills <strong id="kills">0</strong></div></div>
   <div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
-  <button id="map" aria-label="Toggle island map"><canvas width="512" height="512"></canvas></button>
+  <button id="map" aria-label="Toggle battle map"><canvas width="512" height="512"></canvas></button>
   <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
   <div id="note" hidden><strong></strong><small></small></div>
   <div id="task" hidden></div>
   <section id="mapinfo" hidden>
     <button id="closemap" class="icon" aria-label="Close map"><svg><use href="#close"/></svg></button>
-    <strong id="mapkm"></strong><span>Tap to mark</span>
+    <strong id="mapkm"></strong><small id="gpsread"></small><span>Tap to mark</span>
    </section>
    <div id="landing">
     <button class="secondary" id="markdrop"><svg><use href="#pin"/></svg><span id="marked">Mark landing</span></button>
@@ -155,27 +164,42 @@
   <div id="categories" class="chips" hidden><button>AR</button><button>SMG</button><button>Sniper</button><button>Other</button></div>
   <div id="choices"></div>
   <div id="settings" hidden>
-   <div class="chips" id="sizes"><button>2 × 2 km</button><button>4 × 4 km</button></div>
-   <div class="lighting" id="lights" role="group" aria-label="Time of day">
-    <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
-    <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
-    <button type="button" data-light="auto"><svg aria-hidden="true"><use href="#autoicon"/></svg>Auto</button>
+   <div id="atlas">
+    <div class="catalogue">
+     <input id="searchSector" type="search" placeholder="Search city or landmark" aria-label="Search city or landmark" autocomplete="off">
+     <select id="region" aria-label="State or union territory"></select>
+     <div id="towns"></div>
+    </div>
+    <div class="cartography">
+     <canvas id="streetGrid" width="640" height="640" aria-label="Street map"></canvas>
+     <div id="mapError" role="status"></div>
+     <span id="north">N ↑</span>
+     <span id="legend">500 m</span>
+    </div>
+    <div id="mapData">
+     <small id="regionLabel"></small>
+     <h3 id="locationName"></h3>
+     <div id="ll"></div>
+     <div id="earthPreview"><canvas width="256" height="256" id="modis"></canvas><div><b>NASA MODIS</b><small>Regional view</small></div></div>
+     <p id="coverage"></p>
+     <div id="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · ODbL<br>Mapzen Terrain · NASA EOSDIS<br><a id="osmLink" download>Sector data</a></div>
+    </div>
    </div>
   </div><button id="equip" class="primary">Done</button>
  </section>
  <section class="panel" id="room" hidden>
   <button id="exitroom" class="icon" aria-label="Close multiplayer"><svg><use href="#close"/></svg></button>
-  <h2>Multiplayer</h2>
+  <h2 id="roomtitle">Multiplayer</h2>
   <div id="roomhome">
-   <p>2–4 players · One player per device</p>
+   <p>2–16 players · One player per device</p>
    <button id="configroom" class="roomconfig"><span></span><svg><use href="#edit"/></svg></button>
    <button id="create" class="primary">Create room</button>
    <form id="joinform"><input id="code" type="text" inputmode="text" placeholder="Room code" maxlength="9" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="join" type="submit" class="secondary">Join</button></form>
-   <p class="tip">Online rooms are experimental. Each friend needs the game file and room code. Keep the host screen open. Play with trusted friends because a direct connection can reveal your IP address.</p>
+   <p class="tip">Share your room code with friends. The host must stay connected. Direct peer connections can reveal your IP address.</p>
   </div>
   <div id="waiting" hidden>
    <button id="copy" aria-label="Copy room code"><span></span><svg><use href="#copyicon"/></svg></button>
-   <div id="roommap"></div><div id="players"></div>
+   <div id="roommap"></div><p id="needplayers"></p><div id="players"></div>
    <button class="primary" id="launch" disabled>Start match</button>
    <button class="secondary" id="cancelroom">Leave room</button>
   </div>
@@ -184,6 +208,9 @@
  <section id="help" class="panel" hidden>
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
+  <p id="byline"></p>
+  <p>Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
+  <p>Each map covers a 2 km square. Outside these sectors, geographical coverage is unavailable. Streets and building shapes are simplified. Shop signs, heights and vehicles may be fictional.</p>
   <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
   <p>Open the map and tap your landing spot. Jump from the plane and glide to the pin. Steer to take control. Your parachute opens automatically at 100 m.</p>
   <dl class="touch">
@@ -210,7 +237,7 @@
   <button id="gotit" class="primary">Got it</button>
  </section>
  <section id="break" class="panel" hidden>
-  <div class="sub" id="pausemap">Copper Bay</div><h2 id="pausedtitle">Paused</h2><p id="onlinewarn" hidden>Online play continues while this menu is open.</p>
+  <div class="sub" id="pausemap">Ahmedabad</div><h2 id="pausedtitle">Paused</h2><p id="onlinewarn" hidden>Online play continues while this menu is open.</p>
   <div class="lighting" id="liveLights" role="group" aria-label="Time of day">
     <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
     <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
@@ -234,7 +261,8 @@
   <button class="leave secondary">Back to lobby</button>
  </section>
 </aside>
+<button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="island.js?v=6lights"></script><script src="locale.js?v=6lights"></script><script src="match.js?v=6lights"></script><script src="render.js?v=6lights"></script><script src="scenery.js?v=6lights"></script><script src="actors.js?v=6lights"></script><script src="overlay.js?v=6lights"></script><script src="vendor/peer.js?v=6lights"></script><script src="network.js?v=6lights"></script><script src="setup.js?v=6lights"></script><script src="inventory.js?v=6lights"></script><script src="game.js?v=6lights"></script>
+<script src="brand.js?v=7"></script><script src="locations.js?v=7"></script><script src="island.js?v=7india"></script><script src="locale.js?v=7india"></script><script src="india.js?v=7"></script><script src="match.js?v=7india"></script><script src="render.js?v=7india"></script><script src="scenery.js?v=7india"></script><script src="cities.js?v=7"></script><script src="actors.js?v=7india"></script><script src="overlay.js?v=7india"></script><script src="vendor/peer.js?v=7india"></script><script src="network.js?v=7india"></script><script src="setup.js?v=7india"></script><script src="inventory.js?v=7india"></script><script src="game.js?v=7india"></script>
 </body></html>

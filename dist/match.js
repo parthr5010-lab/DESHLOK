@@ -23,7 +23,8 @@ const aid=[
  {id:'band',name:'Bandage',time:1.35,limit:75,heal:18,hot:'B'},
  {id:'boost',name:'Energy',time:1.1,limit:100,heal:0,hot:'V'}
 ];
-const names=['Ace','Blaze','Echo','Storm','Flint','Crow','Comet','Mako','Ember','Dust','Kestrel','Wasp','Argo','Orca','Strix','Dusk'];
+const names=['Aarav','Meera','Kabir','Diya','Arjun','Zoya','Vihaan','Ananya','Dev','Kavya','Ishaan','Riya','Krish','Nisha','Aditya','Simran'];
+D.playerNames=names;
 const slot=(x,n=weapons.length)=>Number.isInteger(x)&&x>=0&&x<n?x:0;
 // A crate has one shared stock list. Its map index stays fixed through the round.
 const lootTypes=['bag1','bag2','bag3','scope2','scope4','scope6','scope8','med','band','boost','vest',...weapons.flatMap((_,n)=>['gun'+n,'ammo'+n])];
@@ -55,17 +56,17 @@ function stockMap(map){
  for(const b of map.blocks)if(b.kind==='crate')map.pickups.push({x:b.x,z:b.z,h:b.h,k:'cache',live:true,items:supply([n++%weapons.length])});
 }
 function soldier(p,i,g){
- const human=i<g.humans,gun=human?slot(g.guns[i]):i%weapons.length;
+ const human=true,gun=slot(g.guns[i]);
  const zoom=weapons[gun].type==='SR'||weapons[gun].type==='DMR'?4:2;
  return {...p,i,human,air:3,leg:1,pin:null,target:null,guide:false,grace:0,
-   bag:human?1:2+i%2,scopes:human?[1,2,...(zoom===4?[4]:[])]:[1,2,4,6,...(i%3?[8]:[])],
-   lens:weapons.map((w,n)=>n===gun?zoom:1),name:names[i],team:g.squad?i>>2:i,place:0,killer:'',touch:g.touches[i]??g.touch,
-   y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:human?100:85,armor:!human&&i%3===0?18:0,
+   bag:1,scopes:[1,2,...(zoom===4?[4]:[])],
+   lens:weapons.map((w,n)=>n===gun?zoom:1),name:names[i],team:Math.floor(i/g.teamSize),place:0,killer:'',touch:g.touches[i]??g.touch,
+   y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:100,armor:0,
    stride:0,move:0,think:0,aim:null,next:0,fire:0,side:g.r()>.5?1:-1,steer:0,frustrated:0,
    hit:0,goal:null,alive:true,frags:0,alert:0,seen:0,damage:0,
    pitch:-.055,ads:false,zoom:0,kick:0,red:0,source:0,pip:0,reward:0,danger:0,
-   wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(human?(n===4?1:2):2):0),
-   crouch:false,duck:0,plates:human?0:15,healing:0,supply:0,stock:human?[2,5,2]:[1,2+i%4,1],boost:0,reloading:0,lastFoot:0};
+   wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(n===4?1:2):0),
+   crouch:false,duck:0,plates:0,healing:0,supply:0,stock:[2,5,2],boost:0,reloading:0,lastFoot:0};
 }
 // The scene, weather and room snapshots all use the same simulation clock.
 // Older builds saved a boolean. Preserve explicit Day even when saved as a string.
@@ -77,12 +78,18 @@ const lightMode=(mode,night)=>{
  return 'auto';
 };
 class Match{
- constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting}={}){
+ constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting,arena,teamSize,geometry}={}){
   this.lighting=lightMode(lighting,night);this.lightStart=0;
-  this.map=new Island(slot(map,3),squad,km,this.lighting==='night');stockMap(this.map);this.r=rng(seed);this.touch=touch;
-  this.squad=squad;this.guns=guns;this.touches=touches;this.humans=guns.length;this.index=me;
+  const geo=geometry||D.India?.loaded.get(arena);
+  if(arena&&(!geo||geo.id!==arena))throw Error('Missing sector data');
+  this.teamSize=teamSize|| (squad?4:1);
+  if(arena&&(![1,2,4].includes(this.teamSize)||guns.length<2*this.teamSize||guns.length>16||guns.length%this.teamSize||me>=guns.length))throw Error('Incomplete human teams');
+  this.map=new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
+  this.map.spawn.length=guns.length;
+  stockMap(this.map);this.r=rng(seed);this.touch=touch;
+  this.squad=this.teamSize>1;this.guns=guns;this.touches=touches;this.humans=guns.length;this.index=me;
   this.actors=this.map.spawn.map((p,i)=>soldier(p,i,this));this.me=this.actors[me];
-  this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=16;
+  this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=this.actors.length;
   this.events=[];this.traces=[];this.floating=[];
   this.zone={x:0,z:0,r:this.map.edge*1.43};this.phase=1;this.until=44;this.closing=false;
   const f=this.flight;
@@ -150,7 +157,8 @@ class Match{
    if(!this.started){
     this.started=true;
     const t=a.target,edge=this.map.edge,scale=this.map.km/2;
-    const x=t.x*.70,z=t.z*.70;
+    const centre=this.map.geo?this.map.near(this.r()*720-360,this.r()*720-360,1.35):null;
+    const x=centre?centre.x-10:t.x*.70,z=centre?centre.z+12:t.z*.70;
     const init=edge*1.43;
     const first=scale===2?198:118;
     this.zones=[[0,0,init,0],[0,0,init,44],[x,z,370*scale,first],[x,z,370*scale,first+20],
@@ -158,14 +166,6 @@ class Match{
       [x+16,z-18,42,first+110*scale+52],[x+10,z-12,12,first+110*scale+88],[x+10,z-12,0,first+110*scale+118]]
       .map(([x,z,r,t])=>({x,z,r,t}));
     this.endTime=this.zones.at(-1).t;
-    for(const b of this.actors)if(!b.human){
-     const ally=b.team===a.team,ang=this.r()*TAU,rad=ally?5+b.i*2:b.i<6?50+this.r()*60:130+this.r()*Math.min(620,this.map.edge*.5);
-     b.target=this.map.near(t.x+sin(ang)*rad,t.z+cos(ang)*rad,1.2);
-     b.guide=true;b.air=2;b.yaw=atan(b.target.x-b.x,b.target.z-b.z);b.pitch=-.07;
-    }
-   }
-   for(const b of this.actors)if(!b.human&&b.team===a.team&&b.air){
-    b.target=this.map.near(a.target.x+cos(b.i*2)*8,a.target.z+sin(b.i*2)*8,1.3);
    }
  }
  descend(a,dt,vx=0,vz=0,predict=false){
@@ -262,7 +262,7 @@ class Match{
  }
  tracer(a,b){
    this.traces.push({x:a.x+sin(a.yaw)*.78+cos(a.yaw)*.27,y:a.y+1.34-.53*a.duck,z:a.z+cos(a.yaw)*.78-sin(a.yaw)*.27,to:b,t:.096,owner:a.i});
-   for(const m of this.actors)if(m.human&&m!==a&&dist(a,m)<50)this.event('enemy',{d:dist(a,m)},m.i);
+   for(const m of this.actors)if(m.alive&&m.team!==a.team&&dist(a,m)<110)this.event('enemy',{d:dist(a,m),bearing:atan(a.x-m.x,a.z-m.z)},m.i);
  }
  hurt(a,amount,attacker){
    if(!a.alive||a.air||this.state!=='live'||(attacker&&attacker.team===a.team))return;
@@ -447,63 +447,6 @@ class Match{
     if(a.alive&&(a.danger>0||this.clock>this.endTime))this.hurt(a,(this.clock>this.endTime?35:this.zone.r<90?10:this.zone.r<300?5:1.2)*dt,null);
    }
  }
- bot(b,dt){
-   const r=this.r;
-   b.think-=dt;b.next-=dt;b.steer-=dt;b.alert-=dt;
-   if(b.aim&&(!b.aim.alive||b.aim.air))b.aim=null;
-   if(b.think<=0){
-     b.think=.17+r()*.24;
-     let target=null,best=1e4;
-     for(const a of this.actors){
-       if(a.team===b.team||!a.alive||a.air||a.grace>0)continue;
-       const d=dist(a,b);
-       if(d>(this.clock<70?41:54)||d>best+12)continue;
-       const weight=d*(a===b.aim&&b.alert>0?.42:1)*(a.human?1.16:1);
-       if(weight<best&&this.map.clear(b,a)){best=weight;target=a}
-     }
-     if(target&&target!==b.aim)b.next=Math.max(b.next,.65+r()*.7);
-     b.aim=target;
-     if(r()<.18)b.side*=-1;
-     if(!b.goal||dist(b,b.goal)<3||r()<.048){
-      const t=r()*TAU,d=(.24+r()*.56)*this.zone.r;
-      b.goal={x:this.zone.x+d*sin(t),z:this.zone.z+d*cos(t)};
-     }
-   }
-   const a=b.aim;
-   const dest=this.zones[this.phase+Number(!this.closing)]||this.zone;
-   const flee=dist(b,this.zone)>this.zone.r-6||!b.aim&&dist(b,dest)>dest.r*.86;
-   const leader=this.squad&&this.actors.find(p=>p.alive&&p.team===b.team);
-   const follow=leader&&leader!==b&&dist(leader,b)>8;
-   const target=flee?dest:a||(follow?leader:b.goal)||this.zone;
-   let direction=atan(target.x-b.x,target.z-b.z);
-   let speed=flee?8.7:follow?8.2:4.8;
-   if(!a&&leader&&leader!==b&&!follow&&dist(b,leader)>4)speed=.8;
-   if(a){
-     const d=dist(a,b),ang=atan(a.x-b.x,a.z-b.z);
-     b.yaw=angle(b.yaw+clamp(angle(ang-b.yaw),-dt*6,dt*6));
-     if(!flee){
-       direction=ang+b.side*(d>22?.31:d<6?2.25:1.41);
-       speed=d>22?3.15:1.56;
-     }
-     if(b.next<=0&&Math.abs(angle(ang-b.yaw))<.35 && this.map.clear(b,a) && (!a.human||a.grace<=0)){
-       b.next=.46+r()*.42;b.fire=.13;b.seen=.9;
-       const player=a.human;
-       const chance=clamp((player?.51:.73)-d*.009,.13,.83);
-       const hit=r()<chance;
-       const end={x:a.x+(hit?0:(r()-.5)*5),y:a.y+(hit?1.14-.48*a.duck:r()*3+.15),z:a.z+(hit?0:(r()-.5)*5)};
-       this.tracer(b,end);
-
-       if(hit)this.hurt(a,(player?6:8.5)+r()*(player?5:6),b);
-     }
-   }else b.yaw=angle(b.yaw+clamp(angle(direction-b.yaw),-dt*5,dt*5));
-   if(b.steer>0)direction=b.detour;
-   const travel=this.map.move(b,sin(direction)*dt*speed,cos(direction)*dt*speed);
-   b.move=clamp(travel/(dt*3),0,1);
-   if(travel<dt*speed*.29){
-     b.detour=direction+b.side*(1.24+r()*.68);b.steer=.52+r()*.94;b.frustrated++;
-     if(b.frustrated>5){b.goal=null;b.side*=-1;b.frustrated=0;}
-   }
- }
  drive(dt,input={},predict=false){
    const m=this.me;if(!m.alive)return;
    const strafe=input.x||0,forward=input.z||0,mag=Math.max(1,len(strafe,forward));
@@ -528,12 +471,15 @@ class Match{
      }
    }
    if(m.boost>0){m.boost=Math.max(0,m.boost-dt);m.hp=Math.min(100,m.hp+dt*3)}
-   const speed=(m.healing?2.1:m.crouch?2.8:m.ads?3.55:input.sprint?9.3:7.2)*(m.boost?1.17:1)*(m.wep===4?.9:1);
+   const water=this.map.wetAt?.(m.x,m.z);
+   const speed=(water?.45:1)*(m.healing?2.1:m.crouch?2.8:m.ads?3.55:input.sprint?9.3:7.2)*(m.boost?1.17:1)*(m.wep===4?.9:1);
    m.vy-=dt*17;m.y=Math.max(0,m.y+m.vy*dt);if(!m.y)m.vy=0;
    const travel=this.map.move(m,vx*speed*dt,vz*speed*dt);
    m.move+=(clamp(travel/(dt*6),0,1)-m.move)*Math.min(1,dt*12);
    if(predict)return;
-   if(m.stride-m.lastFoot>PI&&m.y===0){m.lastFoot=m.stride;this.event('step')}
+   if(m.stride-m.lastFoot>PI&&m.y===0){m.lastFoot=m.stride;this.event('step');
+    if(!m.crouch)for(const b of this.actors)if(b.alive&&b.team!==m.team&&dist(m,b)<27)this.event('foot',{d:dist(m,b),bearing:atan(m.x-b.x,m.z-b.z)},b.i);
+   }
    for(const item of this.map.pickups)if(item.live&&!item.items&&dist(m,item)<1.8&&this.map.clear(m,{...item,y:0}))this.collect(item);
    if(input.fire){
      if(m.touch){
@@ -553,7 +499,6 @@ class Match{
     a.grace=Math.max(0,a.grace-dt);a.fire=Math.max(0,a.fire-dt);a.seen=Math.max(0,a.seen-dt);a.hit=Math.max(0,a.hit-dt);
    }
    for(let i=0;i<this.humans&&this.state==='live';i++)if(this.actors[i].human)this.with(i,()=>this.drive(dt,i?inputs[i]:input));
-   for(const b of this.actors)if(!b.human&&b.alive&&this.state==='live'){if(b.air)this.descend(b,dt);else this.bot(b,dt)}
    this.fade(dt);
  }
  fade(dt){for(const list of [this.traces,this.floating])for(let i=list.length-1;i>=0;i--){list[i].t-=dt;if(list[i].t<=0)list.splice(i,1)}}

@@ -19,6 +19,7 @@ function reset(map){
  logs=[];noteTime=0;lastMap=-1;skyStamp='';wasBig=false;$('note').hidden=true;$('map').classList.remove('big');
  scale=512/map.size;
  const c=base.getContext('2d'),r=D.rng(402+map.id);
+ if(map.geo)D.India.draw(c,map.geo);else{
  c.fillStyle=['#597858','#728e9e','#ac6740'][map.id];c.fillRect(0,0,512,512);
  for(let i=0;i<900;i++){
   c.fillStyle=r()>.5?'#f4efa010':'#021f2312';c.beginPath();c.ellipse(512*r(),512*r(),r()*36,r()*22,r()*PI,0,TAU);c.fill();
@@ -31,6 +32,7 @@ function reset(map){
   if(o.kind==='wall')continue;
   c.fillStyle=o.kind==='house'?'#362e2c':o.kind==='palm'?'#28482e8a':o.kind==='container'?'#304044':'#4b3d35';
   c.fillRect(M(o.x)-1,N(o.z)-1,Math.max(1,o.w*scale),Math.max(1,o.d*scale));
+ }
  }
  for(let i=1;i<=7;i++){
   const p=i*64;line(c,p,0,p,512,'#edfeff43');line(c,0,p,512,p,'#edfeff43');
@@ -307,6 +309,27 @@ function compass(g,w,h){
 function sights(g,cam){
  const c=fx,{w,h,ox:x,oy:y}=cam;
  c.clearRect(0,0,w,h);weather(g,c,cam);
+ if(g.map.geo&&!g.me.air){
+  c.save();c.textAlign='center';c.textBaseline='middle';
+  for(const o of g.map.signs){
+   const plate=o.style==='plate',road=o.style==='road',max=plate?8:road?37:29;
+   if(dist(o,cam)>max)continue;
+   const p=D.project(cam,o.x,o.y,o.z);
+   if(!p||p.d<1||p.x<0||p.x>w||p.y<0||p.y>h)continue;
+   if(g.map.cast(cam.x,cam.y,cam.z,o.x-cam.x,o.y-cam.y,o.z-cam.z,1)<.95)continue;
+   const size=clamp(cam.focal*(plate?.088:.33)/p.d,plate?6:9,plate?17:25);
+   c.font='bold '+size+'px system-ui';const ww=Math.min(c.measureText(o.text).width+size,cam.focal*(plate?.7:3.95)/p.d);
+   c.fillStyle=plate?'#ede8d5':road?'#125533':'#963b14';c.fillRect(p.x-ww/2,p.y-size*.78,ww,1.56*size);
+   c.fillStyle=plate?'#0e191f':'#fff4d4';c.fillText(o.text,p.x,p.y,ww*.92);
+  }
+  if(g.cue&&g.cue.until>g.skyTime){
+   const aim=g.cue.bearing-cam.yaw,foot=g.cue.type==='foot';
+   c.translate(x,y);c.rotate(aim);c.strokeStyle=foot?'#ffc654':'#ff5333';c.lineWidth=6;
+   c.beginPath();c.arc(0,0,h*.19,-PI/2-.23,-PI/2+.23);c.stroke();
+   c.translate(0,-h*.19-16);c.rotate(-aim);c.font='bold 12px Space, sans-serif';c.fillStyle='#fff9dc';c.fillText(tr(foot?'Steps':'Shots'),0,0);
+  }
+  c.restore();
+ }
  if(g.danger>0||g.red>0){
    const fade=c.createRadialGradient(x,y,.23*Math.min(w,h),x,y,.55*Math.max(w,h));
    fade.addColorStop(0,'#10263c00');fade.addColorStop(1,g.red?'rgba(255,48,31,'+Math.min(.79,g.red*3)+')':'#008aff99');
@@ -402,7 +425,8 @@ function status(g,dt){
  $('markdrop').hidden=m.air!==3;
  const nearest=m.pin&&g.map.places.find(([,x,z])=>Math.hypot(x-m.pin.x,z-m.pin.z)<55);
  label('marked',tr(nearest?nearest[0]:m.pin?'Waypoint':'Mark landing'));
- label('mapkm',g.map.km+' × '+g.map.km+' km');
+ label('mapkm',g.map.geo?g.map.geo.city+' · 2 km':g.map.km+' × '+g.map.km+' km');
+ if(big&&g.map.geo){const u=m.pin||m;label('gpsread',D.India.gps(g.map.geo,u.x,u.z).map(x=>x.toFixed(5)).join('°, ')+'°')}
  label('alt',tr(m.air===3?'In flight':m.air===2?'Free fall':'Gliding')+'   ·   '+Math.ceil(m.y)+' '+tr('m'));
  label('mag',m.lens[m.wep]+'×');
  $('mag').setAttribute('aria-label',tr('Scope')+' '+m.lens[m.wep]+'×');
@@ -439,6 +463,7 @@ function status(g,dt){
  logs=logs.filter(l=>l.t>g.clock);label('feed',logs.map(l=>l.text.replace(/^The zone/,tr('The zone'))).join('\n'));
 }
 function message(e,g){
+ if(['enemy','foot'].includes(e.type)&&Number.isFinite(e.bearing))g.cue={...e,until:g.skyTime+.81};
  if(e.type==='feed'){
   logs.unshift({text:e.text,t:g.clock+3.35});logs.length=Math.min(3,logs.length);
  }else if(e.type==='notice'||e.type==='frag'){

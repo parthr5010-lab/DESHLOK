@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+for(const file of ['brand','locations','island','india','match','render','scenery','cities','actors','network'])require('../dist/'+file+'.js');
+const D=global.Drop;
+const start=performance.now();
+let tris=0,maxWall=0;
+for(const [n,row] of Battlefields.entries()){
+ const geo=require('../dist/maps/'+row.id+'.json'),teamSize=[1,2,4][n%3],guns=Array.from({length:2*teamSize},(_,i)=>i);
+ const options={arena:row.id,geometry:geo,guns,teamSize,lighting:'auto'};
+ const g=new D.Match(n,n%2===1,options);
+ assert(g.actors.length===guns.length&&g.actors.every(a=>a.human)&&g.teams===2);
+ assert(g.map.safe.length>0&&g.map.pickups.length>0,row.id);
+ assert.equal(g.map.homes.length,geo.b.length);
+ const [lat,lon]=D.India.gps(geo,0,0);assert(lat===row.lat&&lon===row.lon);
+ const check=()=>{
+  const cam=D.setCamera(g.camera(),854,384);
+  const mesh=D.landscape(g.map,cam,false);
+  tris=Math.max(tris,mesh.count/12);
+  assert(mesh.count>120&&mesh.data.subarray(0,mesh.count).every(Number.isFinite),row.id);
+  const actors=new D.Mesh(4096);D.actors(actors,g,cam,g.skyTime);assert(actors.count>0);
+ };
+ check();
+ g.mark([0,0]);g.exit();
+ for(let j=0;j<9000&&g.me.air;j++)g.descend(g.me,1/60);
+ assert(!g.me.air&&g.map.open(g.me.x,g.me.z,.39)&&!g.map.wetAt(g.me.x,g.me.z),row.id);
+ check();
+ g.setLighting('night');check();
+ if(n<4)console.log(row.id,g.map.homes.length,g.map.streets.length,g.map.safe.length);
+ maxWall=Math.max(maxWall,g.map.cells.size);
+}
+console.log(Battlefields.length,'geographic matches with flight, landing, daylight and night passed. Peak sampled triangles',tris,'time',Math.round(performance.now()-start),'ms');

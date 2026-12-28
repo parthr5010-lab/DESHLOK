@@ -2,6 +2,22 @@
 (function(D){
 'use strict';
 const dictionary=new Map([
+ ["Find match",["મૅચ શોધો","मैच खोजें"]],["Private room",["ખાનગી રૂમ","निजी कमरा"]],
+ ["Choose battleground",["મેદાન પસંદ કરો","मैदान चुनें"]],["Duo",["જોડી","जोड़ी"]],
+ ["All of India",["આખું ભારત","पूरा भारत"]],["Search city or landmark",["શહેર કે સ્થળ શોધો","शहर या स्थान खोजें"]],
+ ["No matching sector",["આ વિસ્તાર ઉપલબ્ધ નથી","यह इलाका उपलब्ध नहीं है"]],["Regional view",["વિસ્તારનું ચિત્ર","क्षेत्रीय दृश्य"]],
+ ["Sector data",["મેપનો ડેટા","नक्शे का डेटा"]],["Waiting for other players…",["ખેલાડીઓની રાહ છે…","खिलाड़ियों का इंतज़ार है…"]],
+ ["Loading battleground…",["મેપ લોડ થાય છે…","नक्शा लोड हो रहा है…"]],
+ ["2–16 players · One player per device",["2–16 ખેલાડી · એક ફોનમાં એક ખેલાડી","2–16 खिलाड़ी · एक डिवाइस पर एक खिलाड़ी"]],
+ ["Shots",["ગોળીબાર","गोलीबारी"]],["Steps",["પગલાં","कदम"]],
+ ["{0} ready · Need {1} for complete teams",["{0} તૈયાર · પૂરી ટીમ માટે {1} જરૂરી","{0} तैयार · पूरी टीम के लिए {1} चाहिए"]],
+ ["{0} road sections · {1} buildings",["{0} રસ્તાના ભાગ · {1} ઇમારતો","{0} सड़क खंड · {1} इमारतें"]],
+ ["Some buildings omitted.",["કેટલીક ઇમારતો સામેલ નથી.","कुछ इमारतें शामिल नहीं हैं।"]],
+ ["Sparse building data.",["ઇમારતોનો ડેટા ઓછો છે.","इमारतों का डेटा कम है।"]],
+ ["Partial coverage. Estimated heights and façades. Flat play area.",["આંશિક માહિતી. ઊંચાઈ અને દેખાવ અંદાજિત છે. મેદાન સપાટ છે.","आंशिक जानकारी। ऊँचाई और बाहरी रूप अनुमानित हैं। मैदान समतल है।"]],
+ ["Share your room code with friends. The host must stay connected. Direct peer connections can reveal your IP address.",["મિત્રોને રૂમ કોડ મોકલો. હોસ્ટ ઑનલાઇન રહે. સીધા જોડાણમાં IP સરનામું દેખાઈ શકે છે.","दोस्तों को कोड भेजें। होस्ट ऑनलाइन रहे। सीधे कनेक्शन से IP पता दिख सकता है।"]],
+ ["Every player for themselves. Last survivor wins.",["દરેક ખેલાડી પોતાની રીતે લડે છે.","अंतिम बचे खिलाड़ी की जीत होती है।"]],
+ ["Two players per team",["ટીમમાં બે ખેલાડી","हर टीम में दो खिलाड़ी"]],["Four players per team",["ટીમમાં ચાર ખેલાડી","हर टीम में चार खिलाड़ी"]],
  ["Open the map and tap your landing spot. Jump from the plane and glide to the pin. Steer to take control. Your parachute opens automatically at 100 m.", ["મેપ ખોલીને ઊતરવાની જગ્યા પસંદ કરો. પ્લેનમાંથી કૂદ્યા પછી પાત્ર પિન તરફ જશે. દિશા બદલવા જૉયસ્ટિક વાપરો. 100 મીટરે પેરાશૂટ આપમેળે ખૂલશે.", "मैप खोलकर उतरने की जगह चुनें। कूदने के बाद आप पिन की तरफ़ जाएँगे। दिशा बदलने के लिए जॉयस्टिक चलाएँ। 100 मीटर पर पैराशूट अपने आप खुलेगा।"]],
  ["Tap the magnification to cycle scopes. Tap the sight to aim.", ["સ્કોપ બદલવા માટે ઝૂમના આંકડા પર ટૅપ કરો. નિશાન માટે સ્કોપ દબાવો.", "स्कोप बदलने के लिए ज़ूम के अंक पर टैप करें। निशाना लगाने के लिए स्कोप दबाएँ।"]],
  ["Two weapon slots. Swap guns at crates. Drop supplies to free space.", ["બે ગન રાખી શકાય. ગન બદલવા ક્રેટ ખોલો. જગ્યા માટે સામાન મૂકી દો.", "दो गन रख सकते हैं। गन बदलने के लिए क्रेट खोलें। जगह बनाने के लिए सामान छोड़ें।"]],
@@ -62,7 +78,6 @@ const dictionary=new Map([
  ["Alive", ["જીવિત", "ज़िंदा"]],
  ["Kills", ["કિલ્સ", "किल"]],
  ["Pause", ["થોભો", "रोकें"]],
- ["Toggle island map", ["મેપ ખોલો કે બંધ કરો", "मैप खोलें या बंद करें"]],
  ["Land now", ["હમણાં ઊતરો", "अभी उतरें"]],
  ["Movement joystick", ["ચાલવાની જૉયસ્ટિક", "चलने का जॉयस्टिक"]],
  ["Medkit (E)", ["મેડકિટ (E)", "मेडकिट (E)"]],
@@ -95,7 +110,6 @@ const dictionary=new Map([
  ["Pine cover and long sight lines", ["દેવદારની આડ અને દૂર સુધીની નજર", "चीड़ की आड़ और दूर तक नज़र"]],
  ["Desert canyon", ["રણની ખીણ", "रेगिस्तानी घाटी"]],
  ["Tight alleys and stone cover", ["સાંકડી ગલીઓ અને ખડકોની આડ", "तंग गलियाँ और चट्टानों की आड़"]],
- ["Four teams of four. Friends join your squad.", ["ચાર ખેલાડીઓની ચાર ટીમ. મિત્રો તમારી ટીમમાં જોડાશે.", "चार खिलाड़ियों की चार टीमें। दोस्त आपकी टीम में जुड़ेंगे।"]],
  ["Every player for themselves. Last survivor wins.", ["એકલા રમો. છેલ્લે જીવિત રહેનાર જીતશે.", "अकेले खेलें। आख़िर तक ज़िंदा रहने वाला जीतेगा।"]],
  ["Balanced automatic rifle", ["સંતુલિત ઑટોમૅટિક રાઇફલ", "संतुलित ऑटोमैटिक राइफ़ल"]],
  ["Fast bursts at close range", ["નજીકથી ઝડપી ફાયર", "पास से तेज़ फ़ायर"]],
@@ -107,11 +121,9 @@ const dictionary=new Map([
  ["RDS", ["ગોળી", "गोली"]],
  ["M", ["મી.", "मी."]],
  ["Close multiplayer", ["મલ્ટિપ્લેયર બંધ કરો", "मल्टीप्लेयर बंद करें"]],
- ["2–4 players · One player per device", ["2–4 ખેલાડી · દરેકનું પોતાનું ડિવાઇસ", "2–4 खिलाड़ी · हर खिलाड़ी का अपना डिवाइस"]],
  ["Create room", ["રૂમ બનાવો", "रूम बनाएँ"]],
  ["Room code", ["રૂમ કોડ", "रूम कोड"]],
  ["Join", ["જોડાઓ", "जुड़ें"]],
- ["Online rooms are experimental. Each friend needs the game file and room code. Keep the host screen open. Play with trusted friends because a direct connection can reveal your IP address.", ["ઑનલાઇન રૂમ હજી પ્રાયોગિક છે. દરેક મિત્રને ગેમ ફાઇલ અને રૂમ કોડ જોઈએ. હોસ્ટે સ્ક્રીન ખુલ્લી રાખવી. સીધા કનેક્શનમાં IP ઍડ્રેસ દેખાઈ શકે છે, એટલે વિશ્વાસુ મિત્રો સાથે જ રમો.", "ऑनलाइन रूम अभी परीक्षण में हैं। हर दोस्त को गेम फ़ाइल और रूम कोड चाहिए। होस्ट की स्क्रीन खुली रखें। सीधे कनेक्शन में IP पता दिख सकता है, इसलिए भरोसेमंद दोस्तों के साथ ही खेलें।"]],
  ["Copy room code", ["રૂમ કોડ કૉપી કરો", "रूम कोड कॉपी करें"]],
  ["Start match", ["મૅચ શરૂ કરો", "मैच शुरू करें"]],
  ["Leave room", ["રૂમ છોડો", "रूम छोड़ें"]],
@@ -170,7 +182,6 @@ const dictionary=new Map([
  ["the zone", ["ઝોન", "ज़ोन"]],
  ["Enter the seven characters from the host.", ["હોસ્ટે આપેલો સાત અક્ષરનો કોડ નાખો.", "होस्ट का दिया सात अक्षरों का कोड डालें।"]],
  ["Joining {0}", ["{0}માં જોડાઈ રહ્યા છીએ", "{0} में जुड़ रहे हैं"]],
- ["{0}/4 joined", ["{0}/4 જોડાયા", "{0}/4 जुड़ गए"]],
  ["You", ["તમે", "आप"]],
  ["Host", ["હોસ્ટ", "होस्ट"]],
  ["Open slot", ["ખાલી જગ્યા", "खाली जगह"]],
@@ -198,7 +209,6 @@ const dictionary=new Map([
  ["Connected · Waiting for host", ["જોડાઈ ગયા · હોસ્ટની રાહ જુઓ", "जुड़ गए · होस्ट का इंतज़ार करें"]],
  ["Room data interrupted. Try a new room.", ["રૂમનો સંપર્ક તૂટી ગયો. નવો રૂમ અજમાવો.", "रूम का संपर्क टूट गया। नया रूम आज़माएँ।"]],
  ["The host closed the room.", ["હોસ્ટે રૂમ બંધ કર્યો.", "होस्ट ने रूम बंद किया।"]],
- ["A bot took their place", ["તેમની જગ્યાએ બૉટ રમશે", "उनकी जगह बॉट खेलेगा"]],
  ["{0} left", ["{0} બહાર નીકળ્યા", "{0} बाहर निकले"]],
  ["Squad crate", ["ટીમની ક્રેટ", "टीम का क्रेट"]],
  ["Enemy crate", ["દુશ્મનની ક્રેટ", "दुश्मन का क्रेट"]],
@@ -308,14 +318,14 @@ function set(lang,persist=true){
  current=Object.hasOwn(names,lang)?lang:'en';
  column=current==='gu'?1:current==='hi'?2:0;
  document.documentElement.lang=current;
- document.title='Dropline · '+t('Battle Royale');
+ document.title=GameBrand.name+' · '+t('Battle Royale');
  for(const bind of bindings)bind();
  for(const el of document.querySelectorAll('.language span'))el.textContent=names[current];
  for(const el of document.querySelectorAll('#langopts button'))el.setAttribute('aria-pressed',el.dataset.lang===current);
- if(persist)try{localStorage.setItem('dropline.language',current)}catch{}
+ if(persist)try{localStorage.setItem(GameBrand.language,current)}catch{}
 }
 let preferred='en';
-try{preferred=localStorage.getItem('dropline.language')||'en'}catch{}
+try{preferred=localStorage.getItem(GameBrand.language)||'en'}catch{}
 register();set(preferred,false);
 D.locale={set,t,notice,get lang(){return current}};
 })(globalThis.Drop);

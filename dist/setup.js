@@ -87,8 +87,8 @@ function setup(prefs,apply){
   $('levelname').textContent=row.city;$('placeTag').textContent=row.poi;
   $('stateTag').textContent=row.state+'  /  '+row.code;
   $('coordTag').textContent=row.lat.toFixed(4)+'° N  '+row.lon.toFixed(4)+'° E';
-  $('armname').textContent=gun.name+' '+gun.type;
-  $('configroom').firstElementChild.textContent=mapTitle(prefs)+' · '+gun.name;
+  $('armname').textContent=t(D.Wardrobe.styles.outfit[prefs.appearance.outfit]);
+  $('configroom').firstElementChild.textContent=mapTitle(prefs)+' · '+t('Fists');
   const canvas=$('sector').querySelector('canvas');
   ensure(row.id).then(d=>{if(current()===row)draw(canvas.getContext('2d'),d,164)}).catch(()=>{if(current()===row)$('coordTag').textContent='Map unavailable · Retry'});
  }
@@ -136,7 +136,7 @@ function setup(prefs,apply){
  region.onchange=()=>{search.value='';filter();if($('towns').firstElementChild)$('towns').firstElementChild.click()};
  search.oninput=()=>{region.value='';filter()};
  function choose(tab){
-  turn++;$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
+  turn++;$('equip').textContent=t('Done');$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
   const box=$('choices');box.replaceChildren();box.hidden=tab===0;box.className=['maps','modes','weapons'][tab];
   tabs.forEach((el,j)=>el.setAttribute('aria-pressed',j===tab));
   if(tab===0){
@@ -166,7 +166,7 @@ function setup(prefs,apply){
      b.innerHTML='<div class="gunart">'+silhouette(i)+'</div><div><strong>'+item.name+' <em>'+item.type+'</em></strong><p>'+t(item.desc)+'</p><small>'+item.damage+' '+t('DMG')+'  ·  '+item.cap+' '+t('RDS')+'  ·  '+item.range+' '+t('M')+'</small></div>';
     }
     b.onclick=()=>{
-      if(tab===1){prefs.teamSize=[1,2,4][i];prefs.squad=i>0}else prefs.gun=i;
+      if(tab===1){prefs.teamSize=[1,2,4][i];prefs.squad=i>0}else {prefs.gun=i;$('equip').textContent=item.name+' · '+t('Done')}
       labels();apply();for(const el of box.children)el.setAttribute('aria-pressed',el===b)
     };
     box.appendChild(b);

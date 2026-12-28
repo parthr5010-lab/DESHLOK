@@ -1,6 +1,6 @@
 // In-process transport for deterministic client/host protocol tests. Live WebRTC needs separate browser sessions.
 const assert=require('node:assert/strict');
-for(const f of ['brand','locations','island','india','match','network'])require('../dist/'+f+'.js');
+for(const f of ['brand','locations','island','india','match','render','wardrobe','network'])require('../dist/'+f+'.js');
 const D=global.Drop,arena=Battlefields[0].id,g=require('../dist/maps/'+arena+'.json');
 D.India.loaded.set(arena,g);
 const cb=()=>({status(){},lost(e){throw Error(e)},roster(opts,id){this.rosterId=id;this.n=opts.ready},begin(o,i,seed){this.room.game=new D.Match(seed,false,{...o,me:i})}});
@@ -13,7 +13,7 @@ async function match(teamSize,count,quick){
  host.roster();host.launch();assert(!host.started);
  for(let j=1;j<count;j++){
   const c=unit(false,teamSize,quick);clients.push(c);
-  const h=host.admit({t:'knock',v:7,gun:j%12},p=>c.client(structuredClone(p)),String(j));
+  const h=host.admit({t:'knock',v:8,gun:j%12},p=>c.client(structuredClone(p)),String(j));
   c.up=p=>host.receive(h,structuredClone(p));
   host.launch();assert(!host.started);
   await new Promise(res=>setImmediate(res));

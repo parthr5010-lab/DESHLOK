@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-for(const file of ['brand','locations','island','india','match','render','scenery','cities','actors','network'])require('../dist/'+file+'.js');
+for(const file of ['brand','locations','island','india','match','render','wardrobe','scenery','cities','actors','network'])require('../dist/'+file+'.js');
 const D=global.Drop;
 const start=performance.now();
 let tris=0,maxWall=0;

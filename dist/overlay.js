@@ -64,6 +64,7 @@ function minimap(g,t){
   }
   c.fillText('N',256,24);
  }
+ if(big)for(const o of g.map.pickups)if(o.extra&&o.live&&o.k==='crate')arc(c,M(o.x),N(o.z),8,'#ff7233',true);
  if(!all)for(const o of g.map.pickups){
    if(!o.live||!o.items||dist(o,m)>180)continue;
    const side=o.k==='crate'?14:o.k==='pack'?16:7;
@@ -428,7 +429,10 @@ function status(g,dt){
  label('mapkm',g.map.geo?g.map.geo.city+' · 2 km':g.map.km+' × '+g.map.km+' km');
  if(big&&g.map.geo){const u=m.pin||m;label('gpsread',D.India.gps(g.map.geo,u.x,u.z).map(x=>x.toFixed(5)).join('°, ')+'°')}
  label('alt',tr(m.air===3?'In flight':m.air===2?'Free fall':'Gliding')+'   ·   '+Math.ceil(m.y)+' '+tr('m'));
- label('mag',m.lens[m.wep]+'×');
+ $('hands').hidden=m.wep!==-1;
+ $('mag').hidden=$('scopebtn').hidden=$('reloadgun').hidden=m.wep<0;
+ $('revive').hidden=!!m.rescue||!g.allyInReach();
+ label('mag',(m.lens[m.wep]||1)+'×');
  $('mag').setAttribute('aria-label',tr('Scope')+' '+m.lens[m.wep]+'×');
  $('stick').hidden=m.air===3;
  $('stick').style.opacity=m.air===3?'0':'1';
@@ -438,7 +442,7 @@ function status(g,dt){
  $('watch').hidden=!!m.alive;if(!m.alive)label('watch',tr('Spectating · {0}',g.view.name));
  const sb=$('squadbar');sb.hidden=!g.squad;
  if(g.squad){
-   const rows=g.actors.filter(a=>a!==m&&a.team===m.team).map(a=>'<div><em>'+ (a.i+1) +'</em>'+a.name+'<span>'+(a.alive?Math.ceil(a.hp):tr('OUT'))+'</span><i style="width:'+Math.ceil(a.hp)+'%"></i></div>').join('');
+   const rows=g.actors.filter(a=>a!==m&&a.team===m.team).map(a=>'<div><em>'+ (a.i+1) +'</em>'+a.name+'<span>'+(a.down?tr('Knocked'):a.alive?Math.ceil(a.hp):tr('OUT'))+'</span><i style="width:'+Math.ceil(a.hp)+'%"></i></div>').join('');
    if(sb.dataset.state!==rows){sb.dataset.state=rows;sb.innerHTML=rows}
  }
  label('left',g.left);label('kills',m.frags);
@@ -452,8 +456,8 @@ function status(g,dt){
   $('crouch').classList.toggle('active',m.crouch);
   $('reloadgun').classList.toggle('active',!!m.reloading);
   $('scopebtn').classList.toggle('active',g.ads);
-  $('task').hidden=!g.healing&&!g.reloading;
-  if(!$('task').hidden)label('task',g.healing?tr(D.aid[m.supply].name)+' '+g.healing.toFixed(1)+tr('s'):tr('Reloading'));
+  $('task').hidden=!g.healing&&!g.reloading&&!m.down&&!m.rescue;
+  if(!$('task').hidden)label('task',m.down?tr('Knocked')+' · '+Math.ceil(m.down)+'s':m.rescue?tr('Revive')+' · '+m.rescue.toFixed(1)+'s':g.healing?tr(D.aid[m.supply].name)+' '+g.healing.toFixed(1)+tr('s'):tr('Reloading'));
  }
  $('zone').classList.toggle('danger',g.danger>0);
  const text=g.danger>0?Math.ceil(g.danger)+' '+tr('m'):landing?g.map.km+' × '+g.map.km+' km':tr(g.closing?'Move':'Zone')+' '+time(g.until);

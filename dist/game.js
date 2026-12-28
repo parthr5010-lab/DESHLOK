@@ -196,15 +196,17 @@ prefs.teamSize=[1,2,4].includes(prefs.teamSize)?prefs.teamSize:prefs.squad?4:1;
 prefs.squad=prefs.teamSize>1;
 if(!D.India.tile(prefs.arena))prefs.arena=D.India.rows[0].id;
 prefs.map=D.slot(prefs.map,3);prefs.gun=D.slot(prefs.gun);prefs.squad=!!prefs.squad;
-const setup=D.setup(prefs,save);
+prefs.appearance=D.Wardrobe.clean(prefs.appearance);
+const setup=D.setup(prefs,save),dresser=D.dresser(prefs,save);
 inv=D.inventory(()=>match,action,()=>$('map').classList.remove('big'));
 function running(){return mode==='play'||!!room?.started&&!!match&&['break','help','languages'].includes(mode)}
 function show(m){
  if(mode==='setup'&&m!=='setup')setup.close();
+ if(mode==='clothes')dresser.stop();
  mode=m;clear();inv?.close();if(m!=='play'){airSound(0);silence()}
- const home=['home','setup','room'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
+ const home=['home','setup','room','training','clothes'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
- for(const id of ['help','break','score','setup','room','languages'])$(id).hidden=m!==id;
+ for(const id of ['help','break','score','setup','room','languages','training','clothes'])$(id).hidden=m!==id;
  if(!running()){cancelAnimationFrame(loopID);clearInterval(backup);loopID=0}
  if(m==='play'){$('map').classList.remove('big');$('mapinfo').hidden=true}
  if(running()&&!loopID){
@@ -250,8 +252,11 @@ for(const b of all('#langopts button'))b.onclick=()=>{
  show(languageFrom);
  if(match)draw(0);
 };
-function start(opts,me,seed){
- if(!room||!opts.arena||!room.started)return;
+function start(opts,me,seed,practice=false){
+ if(!opts.arena||!practice&&(!room||!room.started))return;
+ opts={...opts,training:practice===true};
+ $('practiceFlag').hidden=!practice;
+ $('practiceFlag').textContent=practice?t('Bot training')+' · '+t(['Easy','Medium','Hard'][opts.difficulty]):'';
  enable();
  if(!renderer){
   renderer=new D.Surface($('world'));mesh=new D.Mesh(15000);
@@ -269,8 +274,12 @@ function start(opts,me,seed){
 }
 function finish(){
  const win=match.place===1,team=match.squad;
- if(win)prefs.wins++;
- prefs.best=Math.max(prefs.best,match.me.frags);save();stats();
+ if(!match.training){
+  if(win)prefs.wins++;
+  prefs.best=Math.max(prefs.best,match.me.frags);prefs.matches=(prefs.matches||0)+1;
+  prefs.xp=(prefs.xp||0)+25+match.me.frags*20+(win?100:0);
+  save();stats()
+ }
  $('outcome').textContent=t(win?(team?'Last squad standing':'Last one standing'):(team?'Squad rank':'Match complete'));
  $('rank').textContent=win?t('Victory'):'#'+match.place+' / '+(match.actors.length/match.teamSize);
  $('cause').textContent=win?t(team?'Your squad took {0}.':'You survived {0}.',match.map.info.name):(team?t('Your squad was eliminated.'):t('Eliminated by {0}',t(match.me.killer)));
@@ -329,7 +338,7 @@ async function enter(owner,quick=false){
      const el=document.createElement('div');
      if(i<opts.guns.length){
       el.textContent=String.fromCharCode(65+Math.floor(i/opts.teamSize))+' · '+D.playerNames[i]+(i===id?' · '+t('You'):'')+(!i?' · '+t('Host'):'');
-      const sub=document.createElement('small');sub.textContent=D.weapons[opts.guns[i]].name;el.appendChild(sub);
+      const sub=document.createElement('small');sub.textContent=t('Fists');el.appendChild(sub);
       if(i===id)el.className='you';
      }else{el.className='empty';el.textContent=t('Open slot')}
      list.appendChild(el);
@@ -340,7 +349,36 @@ async function enter(owner,quick=false){
  room=r;$('copy').firstElementChild.textContent=r.code;if(owner)r.roster();
  try{r.start()}catch{r.fail('Unable to open a room in this browser.')}
 }
-for(const [i,id]of ['level','team','arm'].entries())on(id,()=>configure(i));
+for(const [i,id]of ['level','team'].entries())on(id,()=>configure(i));
+on('arm',()=>{show('clothes');dresser.open()});
+on('wear',()=>{dresser.apply();setup.labels();show('home')});
+on('closeModel',()=>show('home'));
+let practiceBusy=false;
+function difficulty(n){
+ prefs.difficulty=n;save();
+ for(const b of all('#difficulty button'))b.setAttribute('aria-pressed',Number(b.dataset.diff)===n)
+}
+for(const b of all('#difficulty button'))b.onclick=()=>difficulty(Number(b.dataset.diff));
+function trainingPanel(){
+ home();show('training');const r=D.India.tile(prefs.arena);
+ $('tsector').textContent=r.city+' · '+r.poi+' · 2 × 2 km';
+ $('trainingStatus').textContent=t('Start with fists. Find a crate to gear up.');
+ difficulty([0,1,2].includes(prefs.difficulty)?prefs.difficulty:1);
+}
+on('practice',trainingPanel);on('closeTraining',home);
+on('trainNow',async()=>{
+ if(practiceBusy||mode!=='training')return;
+ const id=prefs.arena;
+ practiceBusy=true;$('trainNow').disabled=true;$('trainingStatus').textContent=t('Loading battleground…');enable();expand();
+ try{
+  await D.India.ensure(id);
+  if(mode!=='training')return;
+  const opts={arena:id,map:prefs.map,teamSize:1,guns:Array(12).fill(0),difficulty:prefs.difficulty,lighting:prefs.lighting,looks:[prefs.appearance]};
+  start(opts,0,crypto.getRandomValues(new Uint32Array(1))[0],true);
+ }catch(e){console.error('Training start',e);$('trainingStatus').textContent=t('Map unavailable. Retry.')}
+ finally{practiceBusy=false;$('trainNow').disabled=false}
+});
+on('revive',()=>action('revive'));
 for(const id of ['equip','exitsetup'])on(id,()=>show(returnTo));
 on('sector',()=>configure(0));on('friends',multi);on('configroom',()=>configure(0));on('exitroom',home);on('create',()=>enter(true));on('cancelroom',cancel);
 $('joinform').onsubmit=e=>{e.preventDefault();enter(false)};
@@ -354,7 +392,7 @@ on('copy',async()=>{
  }
 });
 function quickMatch(){multi();enter(true,true)}
-on('play',quickMatch);on('again',multi);on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
+on('play',quickMatch);on('again',()=>onlineResult?multi():trainingPanel());on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
 on('pause',pause);on('lightkey',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
 on('map',e=>{
  const b=$('map');
@@ -389,7 +427,7 @@ function aim(e){
  const sx=e.clientX-drag.x,sy=e.clientY-drag.y;
  const dx=sideways?sy:sx,dy=sideways?-sx:sy;
  drag.x=e.clientX;drag.y=e.clientY;
- const scale=1/(1+(match.me.lens[match.wep]-1)*match.zoom*.82)*(drag.touch?2.38/Math.max(352,Math.min(w,h)):.00285);
+ const scale=1/(1+((match.me.lens[match.wep]||1)-1)*match.zoom*.82)*(drag.touch?2.38/Math.max(352,Math.min(w,h)):.00285);
  match.look(dx*scale,-dy*scale*.77);
 }
 function press(e,isFire){
@@ -435,6 +473,7 @@ addEventListener('keydown',e=>{
  if(mode==='languages'&&k==='Escape'){show(languageFrom);return}
  if(!$('intro').hidden){$('intro').hidden=true;return}
  if(e.target instanceof HTMLButtonElement&&(k==='Enter'||(mode!=='play'&&k==='Space')))return;
+ if(['training','clothes'].includes(mode)&&k==='Escape'){home();return}
  if(mode==='home'&&k==='Enter'){quickMatch();return}
  if(mode==='setup'&&k==='Escape'){show(returnTo);return}
  if(mode==='room'&&k==='Escape'){home();return}
@@ -451,7 +490,7 @@ addEventListener('keydown',e=>{
  if(mode!=='play')return;
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
  keys.add(k);if(e.repeat)return;
- const cmd={KeyQ:'aim',KeyE:'heal',KeyR:'reload',KeyC:'crouch',Space:'jump'}[k];
+ const cmd={KeyT:'revive',KeyQ:'aim',KeyE:'heal',KeyR:'reload',KeyC:'crouch',Space:'jump'}[k];
  if(cmd)action(cmd);if(k==='KeyB')action('heal',1);if(k==='KeyV')action('heal',2);
  if(k==='Digit1'||k==='Digit2')inv.equip(k==='Digit1'?0:1);
  if(k==='KeyG')inv.crate();if(k==='KeyI')inv.bag();
@@ -473,6 +512,11 @@ function draw(dt){
 function frame(){
  const now=performance.now(),dt=Math.min(.48,(now-stamp)/1000);
  if(dt<.006||!running())return;stamp=now;
+ if(mode==='play'&&!document.hidden){
+  renderer.adapt(dt);
+  const fps=renderer.fps?renderer.fps+' FPS':'';
+  if($('fps').textContent!==fps)$('fps').textContent=fps;
+ }
  const priorLight=match.lighting,priorDark=match.map.night;
  const key=k=>Number(keys.has(k));
  const input={x:jx+key('KeyD')-key('KeyA'),z:jz+key('KeyW')-key('KeyS'),turn:key('ArrowRight')-key('ArrowLeft'),

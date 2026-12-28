@@ -97,152 +97,37 @@ function aircraft(m,g){
  m.mat=5;m.box(0,8.66,-17,.35,.14,.31,0xff3425);m.mat=0;
  m.set();
 }
-function diver(m,a,accent,close){
+function diver(m,a,c,close){
+ const p=D.Wardrobe.colors(c);
  m.set(a.x,a.y+1,a.z,a.yaw);
- const sleeve=(v,w,r,R,col)=>close?m.sleeve(v,w,r,R,col,10):m.beam(v,w,r+R,col);
- sleeve([0,0,-.36],[0,0,.30],.213,.287,0x223545);
- m.taper(0,-.13,.55,.173,.211,.244,0x162635,14);
- m.taper(0,.099,.55,.219,.158,.094,0x30434d,14);
- m.taper(0,.19,.55,.16,.053,.036,0x43535c,14);
- m.box(0,.22,.55,.061,.016,.28,accent);
- m.taper(0,.187,0,.26,.241,.146,0x3c3c32,12,1.31);
- m.taper(0,.33,0,.237,.183,.062,0x765d41,12,1.37);
- m.box(0,.395,.02,.288,.029,.39,0x907452);
- for(const q of [-1,1]){
-   const elbow=[.6*q,.1,.12],knee=[q*.267,-.064,-.794],ankle=[q*.393,.273,-1.15];
-   sleeve([.223*q,.01,.28],elbow,.12,.084,0x24384b);
-   sleeve([.234*q,.012,.27],[.38*q,.056,.22],.124,.117,accent);
-   sleeve(elbow,[.82*q,.24,.43],.084,.059,0x435464);
-   sleeve([.786*q,.22,.41],[.86*q,.267,.489],.077,.052,0x19252f);
-   sleeve([q*.116,0,-.27],knee,.137,.096,0x2c3a47);
-   sleeve(knee,ankle,.1,.071,0x26313d);
-   sleeve(ankle,[ankle[0],.183,-1.283],.096,.081,0x141e27);
-   m.beam([q*.129,.408,-.236],[q*.129,.408,.252],.042,0x342b21,.019);
-   if(close){
-    m.beam([q*.129,.426,.012],[q*.129,.426,.089],.054,0x9e9f8a,.021);
-    m.beam([q*.172,.313,.261],[q*.27,.028,.355],.057,0x8b7355);
-    m.beam([q*.18,.276,-.217],[q*.198,.042,-.447],.055,0x8b7355);
-   }
+ const link=(v,w,r,R,col)=>m.sleeve(v,w,r,R,col,close?12:6);
+ link([0,0,-.32],[0,0,.26],.164,.21,p.coat);
+ link([0,0,.32],[0,0,.55],.109,.116,p.skin);
+ link([0,.022,.34],[0,.033,.53],.114,.133,0x211b19);
+ if(c.hair===2)link([0,.13,.44],[.04,.194,.22],.049,.032,0x201b18);
+ for(const k of [-1,1]){
+  const knee=[k*.19,-.091,-.689],ankle=[k*.36,.125,-1.016],elbow=[k*.46,.115,.086];
+  link([k*.175,0,.219],elbow,.09,.067,p.coat);
+  link(elbow,[k*.731,.202,.29],.067,.043,p.cloth);
+  link([k*.731,.202,.29],[k*.813,.199,.333],.043,.035,p.glove);
+  link([k*.095,0,-.31],knee,.112,.079,p.leg);link(knee,ankle,.087,.054,p.leg);
+  link(ankle,[k*.368,.153,-1.169],.078,.073,p.boot);
  }
 }
 function person(m,a,game,cam){
- const mine=a===game.view,ally=a.team===game.me.team,far=dist(a,cam)>24;
- const accent=mine?paints[0]:ally?0x49e6ff:paints[1+a.i%5],cloth=mine?0x414638:ally?0x284847:0x704d38,boot=0x202833,armor=0x373e33,web=0xb88a56;
- if(a.air===2)return diver(m,a,accent,mine||!far);
- const walk=sin(a.stride)*a.move,jump=a.y>.09;
- const base=jump?.025:.037*Math.abs(walk),duck=a.duck||0;
- m.set(a.x,.048,a.z,0);
- if(a.y<12){
-   const road=game.map.roads.some(o=>Math.abs((o.v?a.x:a.z)-o.at)<5);
-   const shadow=road?0x32383d:game.map.id===1?0x7898b6:game.map.id===2?0x874e32:0x454830;
-   m.oval(0,.01,0,.42,.31,tone(shadow,.82),12);
-   if(!far&&!a.air){
-    const q=(1-.3*duck)*(game.map.night?.54:1);
-    m.quad([-.23,.013,.09],[.18,.013,-.21],[-1.17*q,.013,-.9*q],[-1.54*q,.013,-.51*q],shadow);
-    m.oval(-1.22*q,.014,-.6*q,.46,.42,shadow,13);
-    m.oval(-1.63*q,.015,-.85*q,.22,.21,shadow,12);
-   }
+ const mine=a===game.view,far=dist(a,cam)>18,c=a.look||D.Wardrobe.defaults;
+ if(a.air===2)return diver(m,a,c,mine||!far);
+ if(a.y<9){
+  m.set(a.x,.052,a.z,a.yaw);
+  m.oval(0,0,0,.32,.222,game.map.night?0x162734:0x4c4637,10);
  }
  if(mine&&!cam.show)return;
- m.set(a.x,a.y+base,a.z,a.yaw);m.tint=a.hit>0&&!mine?.55:0;
- for(const s of [-1,1]){
-   const kick=jump?s*.17:walk*.345*s;
-   const hip=[s*.123,.92-.53*duck,0],knee=[s*(.151+.06*duck),.508+Math.abs(kick)*.32-.085*duck,.064+kick*.52+duck*.316],
-         ankle=[s*.161,.123+Math.max(0,-kick)*.54,kick-.02];
-   if(far){
-    m.beam(hip,knee,.207,cloth,.204);m.beam(knee,ankle,.158,boot,.163);
-   }else{
-    m.sleeve(hip,knee,.133,.104,cloth,10);
-    m.sleeve(knee,ankle,.108,.072,0x2b3941,10);
-    m.sleeve(knee,knee.map((x,i)=>.78*x+.22*ankle[i]),.111,.104,boot);
-    m.taper(ankle[0],ankle[1]-.071,ankle[2],.105,.097,.16,boot,10,1.24);
-   }
-   if(!far){
-    m.box(...[ankle[0],ankle[1]-.049,ankle[2]+.056],.181,.147,.31,0x252d38);
-    m.box(knee[0],knee[1],knee[2]+.099,.177,.163,.067,0x626968);
-    m.box(hip[0]+s*.088,.823-duck*.53,kick*.24,.105,.202,.208,0x465761);
-   }
- }
- m.set(a.x,a.y+base-.53*duck,a.z,a.yaw);
- m.taper(0,.82,0,.267,.31,.272,cloth,6,.69,PI/6);
- m.taper(0,1.01,0,.286,.373,.46,armor,8,.66,.394);
- m.taper(0,.987,0,.305,.3,.108,0x202936,8,.68);
- m.taper(0,1.446,0,.241,.224,.144,[0xa34e2c,0x587569,0x876748,0x7f3934][a.i%4],8,.92);
- if(!far)for(let i=0;i<3;i++)m.box(-.326,1.373-i*.026,.023,.03,.026,.139,[0xef8c2c,0xf6efd8,0x247447][i]);
- m.taper(0,1.531,0,.187,.219,.202,0x17232e,8,.97);
- if(far)m.taper(0,1.65,0,.236,.176,.223,armor,8,1.1);
- else{
-  const shell=[[1.636,.229],[1.698,.239],[1.77,.225],[1.822,.202],[1.861,.159],[1.887,.096],[1.896,.013]];
-  for(let i=1;i<shell.length;i++){
-   const [y,r]=shell[i-1],[t,k]=shell[i];
-   m.taper(0,y,0,r,k,t-y,tone(0x3b4a53,.74+.085*i),20,1.115);
-   const strip=(sign,h,R)=>[sign*Math.min(.035,R*.52),h,-1.13*Math.sqrt(R*R-Math.min(.035,R*.52)**2)];
-   m.quad(strip(-1,y,r),strip(1,y,r),strip(1,t,k),strip(-1,t,k),accent);
-  }
-  m.taper(0,1.624,0,.234,.238,.029,0x1a2228,20,1.135);
- }
- m.box(0,1.675,.209,.35,.139,.121,0xff9624);
- m.box(0,1.755,.21,.413,.05,.135,0x182430);
- m.box(0,1.28,.19,.378,.206,.071,accent);
- if(!far){
-   m.box(0,1.893,0,.074,.012,.157,accent);
-   m.box(0,1.718,-.267,.08,.092,.018,0x22272e);
-   m.box(0,1.68,-.252,.327,.066,.05,0x18202b);
-   m.box(0,1.68,-.283,.146,.025,.022,0x8c9fa4);
-   for(const s of [-1,1]){
-     m.box(s*.22,1.64,0,.076,.193,.185,0x151e2a);
-     m.box(s*.25,1.64,.01,.033,.126,.118,0x465260);
-     m.box(s*.165,1.31,-.213,.071,.44,.185,web);
-     m.box(s*.165,1.24,.21,.063,.292,.08,web);
-     m.box(s*.22,1.05,-.136,.092,.162,.133,web);
-   }
-   // Shaped canvas pack, level-dependent side pouches, webbing and buckles.
-   const width=.213+.021*(a.bag-1),bag=a.bag===3?0x475141:a.bag===2?0x62654d:0x745c40;
-   const pack=(y,r,R,h,t)=>m.taper(0,y,-.28,width*r,width*R,h,tone(bag,t),14,.71);
-   pack(1.015,.64,.93,.066,.62);pack(1.077,.93,1,.313,1);
-   pack(1.39,1,.92,.071,1.13);pack(1.46,.92,.62,.039,1.24);
-   m.box(0,1.242,-.399,.328,.269,.098,tone(bag,.76));
-   m.box(0,1.256,-.437,.305,.227,.043,tone(bag,1.17));
-   m.box(0,1.404,-.427,.322,.084,.059,tone(bag,1.29));
-   for(let k=0;k<4;k++)m.box(0,1.172+k*.049,-.462,.289,.024,.019,tone(bag,.75));
-   for(const s of [-1,1]){
-    m.box(s*.106,1.271,-.471,.029,.342,.022,0x3c372b);
-    for(const y of [1.146,1.369]){
-      m.box(s*.106,y,-.484,.048,.055,.014,0x222a2b);
-      m.box(s*.106,y,-.49,.028,.018,.011,0x91968b);
-    }
-    m.taper(s*width,1.092,-.26,.056,.066,.172+.038*a.bag,tone(bag,.84),9,1.42);
-    m.taper(s*width,1.253+.038*a.bag,-.26,.07,.06,.048,tone(bag,1.08),9,1.41);
-   }
-   m.box(0,1.393,-.459,.108,.043,.01,0xd2c5a4);
-   m.box(0,1.393,-.467,.085,.022,.01,0x343f46);
-   m.box(.163,1.475,-.381,.044,.19,.035,0x13232e);
-   m.box(.163,1.594,-.381,.012,.115,.019,0x262528);
-   m.beam([-.15,1.49,-.076],[-.32,1.27,-.326],.103,0x187483,.049);
- }
- const flying=a.air===1;
- const lift=a.pitch*.62;
- for(const s of [-1,1]){
-   const shoulder=[s*.314,1.396,0],elbow=flying?[s*.51,1.44,.11]:[s*(s>0?.439:.35),1.161,s>0?-.038:.351],
-      hand=flying?[s*.46,1.8,.14]:[s>0?.274:.235,1.319+lift*(s>0?.24:.73),s>0?.285:.706];
-   if(far){
-    m.beam(shoulder,elbow,.161,cloth,.185);m.beam(elbow,hand,.132,0x374455,.127);
-    m.box(shoulder[0],1.407,.01,.167,.169,.245,accent);
-   }else{
-    m.sleeve(shoulder,elbow,.113,.083,cloth,11);
-    m.sleeve(elbow,hand,.088,.059,0x46545a,10);
-    m.sleeve(hand,hand.map((x,i)=>.7*x+.3*elbow[i]),.07,.083,0x1e252e);
-    m.taper(shoulder[0],1.335,.01,.111,.121,.088,accent,12,1.19);
-    m.taper(shoulder[0],1.422,.01,.122,.083,.049,tone(accent,1.12),12,1.19);
-    m.taper(shoulder[0],1.47,.01,.085,.038,.013,0x737b77,12,1.12);
-   }
-   m.box(...hand,.124,.127,.121,boot);
-   if(!far){m.box(s*.317,1.425,-.118,.102,.044,.015,0xffd7af);
-    m.box(s*.401,1.458,.022,.015,.056,.125,0xfad8aa)}
- }
- if(flying)parachute(m,mine?0xff8b28:accent);
- else{
-   const gun=D.weapons[a.wep].base??a.wep,y=1.39,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+a.wep];
+ const accent=mine?paints[0]:a.team===game.me.team?0x49e6ff:paints[1+a.i%5];
+ m.set(a.x,a.y,a.z,a.yaw);m.tint=a.hit>0&&!mine?.46:0;
+ const {lift,dy}=D.Wardrobe.body(m,a,c,far?0:1,game.skyTime);
+ if(a.air===1)parachute(m,accent);
+ else if(a.wep>=0){
+   const gun=D.weapons[a.wep].base??a.wep,y=1.39+dy,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+a.wep];
    const rail=(z,h=0)=>[.27,y+lift*z+h,z];
    m.beam(rail(.01),rail(.77),.094,metal,.135);m.beam(rail(.70),rail(L),gun===3?.091:.052,0x121a23);
    m.beam(rail(.41,.044),rail(.72,.044),.109,finish,.057);
@@ -252,7 +137,7 @@ function person(m,a,game,cam){
    }else if(gun===3)m.beam(rail(.58,-.089),rail(.89,-.089),.106,0xa57548);
    else m.beam(rail(.29,.094),rail(.53,.094),.079,0x4a5d65,.061);
    m.box(.27,1.251+lift*.44,.469,gun===4?.186:.073,gun===1?.28:.18,gun===4?.218:.102,0x202630);
-   if(mine&&!far){
+   if(mine&&!far&&a.slots.length>1){
     m.beam([-.19,.91,-.515],[.21,1.56,-.528],.092,0x192732,.111);
     m.sleeve([.177,1.49,-.526],[.21+(L-.76)*.52,1.56+(L-.76)*.75,-.534],.033,.024,0x23292d);
     m.beam([.076,1.29,-.516],[.212,1.44,-.51],.075,0x393c35,.072);

@@ -97,3 +97,43 @@
 #lobby .record{left:max(5.5cqw,var(--px))}
 #gpsread{max-width:17cqw;overflow-wrap:anywhere}
 @container (max-height:620px){#studio{display:none}}
+#practice{position:absolute;bottom:4cqh;right:max(var(--px),4cqw);color:#ffefcd;background:#0b1f29d9;border:1px solid #ffffff55;border-radius:4px;height:clamp(36px,5.6cqh,58px);font:700 clamp(16px,1.55cqw,25px) Barlow,sans-serif;padding:0 1.15em;text-transform:uppercase;letter-spacing:.05em;gap:9px}
+#practice svg{width:1.18em;color:#ffbd45}
+#practiceFlag,#hands{font:700 clamp(14px,1.26cqw,19px) Barlow,sans-serif;background:#071720cf;color:#ffcc66;padding:6px 12px;text-transform:uppercase;letter-spacing:.04em}
+#practiceFlag{position:absolute;top:10cqh;left:2cqw;pointer-events:none}
+#clothes:not([hidden]){width:min(1030px,99%);display:grid;grid-template-columns:41% 1fr;gap:3cqw;text-align:left}
+.tryon{height:min(79cqh,780px);position:relative;background:radial-gradient(ellipse at 50% 43%,#53605b,#203038 66%,#0c1d26);border:1px solid #9eb7bb45;border-radius:5px;display:grid;grid-template-rows:1fr auto;min-height:0;overflow:hidden}
+#model{width:100%;height:100%;display:block;min-height:0;object-fit:contain;cursor:grab;touch-action:none}
+.tryon>div,.tail,#difficulty{display:flex;gap:10px;justify-content:center;padding:10px}
+.tryon .secondary,.tail button,#difficulty button{min-height:38px;height:clamp(38px,6cqh,56px);font-size:clamp(18px,2cqw,24px);padding-inline:1.35em}
+#difficulty button{background:#193845;color:#d8e7eb;border:1px solid #547382;border-radius:4px;font-family:Barlow,sans-serif}
+#difficulty button[aria-pressed=true],.tryon button[aria-pressed=true]{background:#ffbb42;color:#16232b;border-color:#fdbd4d}
+#fitting{align-self:center}
+#fitting h2,#training h2{font-size:clamp(36px,6cqh,64px);margin:0 0 3cqh}
+#pieces{display:grid;grid-template-columns:1fr 1fr;gap:1.6cqh 1.4cqw;max-height:54cqh;overflow:auto;touch-action:pan-y}
+#pieces label{display:grid;gap:4px;text-align:left;letter-spacing:.07em;text-transform:uppercase;color:#efc56d;font-size:clamp(12px,1.1cqw,16px);min-width:0;touch-action:pan-y}
+#pieces select{min-width:0;width:100%;height:clamp(34px,5.35cqh,49px);background:#163341;color:white;border:1px solid #5e777e;border-radius:3px;font:700 clamp(14px,1.3cqw,19px) Space,system-ui;padding-inline:7px;touch-action:pan-y}
+#fitting .tail{padding:3cqh 0 0}
+.tail #wear{flex:1}
+.dismiss{position:absolute;right:0;top:0;z-index:4}
+#training{width:min(510px,98%)}
+#training .sub{color:#ffbf4a}
+#training p{margin:2.25cqh 0}
+#revive{position:absolute;left:50%;top:60%;transform:translateX(-50%);z-index:12;padding:10px 20px;height:auto}
+@container (max-height:610px){
+ #lobby .hero{margin-bottom:6cqh}
+ #sector{bottom:20cqh}
+ #practice{bottom:6cqh;height:10.8cqh}
+ #pieces{gap:10px 12px}
+ #fitting .tail{padding-top:10px}
+ #pieces select{height:34px}
+ #clothes:not([hidden]){grid-template-columns:37% 1fr}
+ .tryon{height:82cqh}
+ .tryon>div{padding:5px}
+}
+
+#fps{color:#ceeded;font:600 clamp(11px,1.23cqw,14px) Space,sans-serif;letter-spacing:.01em;align-self:center;padding-right:8px}
+#fps:empty{display:none}
+#practiceFlag{top:calc(var(--py) + clamp(34px,8.5cqh,50px));left:var(--px);font-size:clamp(12px,1.18cqw,16px);padding:3px 8px}
+#practiceFlag:not([hidden])~#feed{margin-top:26px}
+@container(max-width:735px){#fps{position:absolute;top:0;left:100%;background:#051a24b0;white-space:nowrap;padding:4px}}

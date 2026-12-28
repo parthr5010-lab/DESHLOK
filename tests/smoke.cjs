@@ -11,7 +11,7 @@ for (const map of [0, 1, 2]) for (const km of [2, 4]) for (const squad of [false
   const g = new D.Match(420 + n, squad, options);
   assert.equal(g.map.size, km * 1000);
   assert.equal(g.map.id, map);
-  assert.equal(g.me.wep, n);
+  assert.equal(g.me.wep,-1);assert.deepEqual(g.me.slots,[]);
   assert.equal(g.me.air, 3);
   for (const [time, night] of [[0,false], [33,true], [63,false], [93,true], [123,false]]) {
     g.skyTime = time;
@@ -50,7 +50,7 @@ for (const t of [1,32,65,93]) {
   assert.equal(peer.skyTime,host.skyTime);
   assert.equal(peer.map.night,host.map.night);
   assert.equal(peer.me.hp,host.actors[1].hp);
-  assert.equal(peer.me.wep,6);
+  assert.equal(peer.me.wep,-1);
 }
 assert.throws(() => D.restore(peer,{}), /Bad frame/);
 console.log(n + ' gameplay combinations, 4 network state round trips and malformed frame rejection passed.');

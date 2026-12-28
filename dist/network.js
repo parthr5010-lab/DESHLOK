@@ -2,11 +2,11 @@
 (function(D){
 'use strict';
 const {clamp,angle,slot}=D;
-const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='deshlok-in-v7-';
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='deshlok-in-v8-';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),n=>alphabet[n%32]).join('');
 const finite=(n,limit=1)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,-limit,limit):0;
 const round=n=>Math.round(n*1000)/1000;
-const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck','air'];
+const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck','air','helmet','bag','down','rescue','partner'];
 const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates','bag','lens','scopes','pin','target','guide','leg'];
 function snapshot(g,index,events){
  const m=g.actors[index];
@@ -26,7 +26,7 @@ function restore(g,p){
  g.actors.forEach((a,n)=>{
    const values=p.actors[n];
    shared.forEach((k,i)=>a[k]=finite(values[i],5000));
-   a.wep=slot(a.wep);a.alive=a.hp>0;if(a.alive)g.left++;
+   a.wep=a.wep===-1?-1:slot(a.wep);a.alive=a.hp>0;if(a.alive)g.left++;
  });
  if(m.alive&&m.air===prev.air){
    // Smooth network corrections while keeping the local view under the player's thumb.
@@ -36,7 +36,7 @@ function restore(g,p){
  privateKeys.forEach((k,i)=>m[k]=p.kit[i]);
  const n=p.pickups.length-p.bags.length;
  if(!Array.isArray(p.changes)||p.bags.length>8192||n!==g.map.pickups.filter(o=>!o.extra).length)throw Error('Bad crate list');
- for(const [i,[x,z,owner,k]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x:finite(x,g.map.edge),z:finite(z,g.map.edge),owner:slot(owner,16),k:k==='case'?'case':'pack',extra:true,items:{}});
+ for(const [i,[x,z,owner,k]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x:finite(x,g.map.edge),z:finite(z,g.map.edge),owner:slot(owner,16),k:['case','crate'].includes(k)?k:'pack',extra:true,items:{}});
  for(const [i,o] of g.map.pickups.entries())o.live=p.pickups[i]==='1';
  for(const [id,items] of p.changes){
    const o=g.map.pickups[id];if(!Number.isInteger(id)||!o?.items)throw Error('Unknown crate');
@@ -51,7 +51,7 @@ function restore(g,p){
  for(const e of p.events.slice(0,70))g.events.push(e);
 }
 function act(g,cmd,k){
- if(!g.me.alive)return;
+ if(!g.me.alive||g.me.down||g.me.rescue)return;
  if(cmd==='exit')g.exit();
  else if(cmd==='mark')g.mark(k);
  else if(cmd==='optic')g.optic(k);
@@ -60,7 +60,7 @@ function act(g,cmd,k){
  else if(cmd==='take')g.take(k);
  else if(cmd==='heal')g.heal(slot(k,3));
  else if(cmd==='swap')g.swap(slot(k)===k?k:undefined);
- else if(['jump','aim','reload','shoot','crouch','plate'].includes(cmd))g[cmd]();
+ else if(['jump','aim','reload','shoot','crouch','plate','revive'].includes(cmd))g[cmd]();
 }
 class Room{
  constructor(owner,opts,cb){
@@ -94,11 +94,11 @@ class Room{
     if(this.owner){this.cb.status(this.quick?'Waiting for other players…':'Room ready · Send the code to friends');this.roster()}
     else if(this.id<0){
      this.cb.status('Contacting the host…');
-     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:7}});
+     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:8}});
      this.bind(link);
     }
    });
-   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=this.capacity-1||link.metadata?.v!==7)link.close();else this.bind(link)});
+   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=this.capacity-1||link.metadata?.v!==8)link.close();else this.bind(link)});
    peer.on('error',e=>{
      if(this.dead||this.started||peer!==this.peer||(!this.owner&&this.id>=0))return;
      if(this.owner&&e.type==='peer-unavailable')return;
@@ -137,7 +137,7 @@ class Room{
   link.on('open',()=>{
    if(this.dead||this.started||(!this.owner&&this.id>=0))return link.close();
    this.cb.status(this.owner?'Room ready · Send the code to friends':'Getting player list…');
-   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:7,gun:this.opts.gun,touch:this.opts.touch})}
+   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:8,appearance:this.opts.appearance,gun:this.opts.gun,touch:this.opts.touch})}
   });
   link.on('data',p=>{
    if(this.dead||!p||typeof p!=='object')return;
@@ -150,14 +150,14 @@ class Room{
   link.on('close',lost);link.on('error',lost);
  }
  admit(p,send,uid){
-   if(this.started||this.peers.length>=this.capacity-1||p.v!==7){send({t:'bye',reason:'This room is full or in a match.'});return}
+   if(this.started||this.peers.length>=this.capacity-1||p.v!==8){send({t:'bye',reason:'This room is full or in a match.'});return}
    if(this.peers.some(h=>h.uid===uid))return;
-   const h={uid,send,ready:false,id:0,gun:slot(p.gun),touch:!!p.touch,queue:[],last:performance.now(),lastInput:0};
+   const h={uid,send,ready:false,id:0,appearance:D.Wardrobe.clean(p.appearance),gun:slot(p.gun),touch:!!p.touch,queue:[],last:performance.now(),lastInput:0};
    this.peers.push(h);this.roster();return h;
  }
  config(){
   const lighting=D.lightMode(this.opts.lighting,this.opts.night);
-  return {arena:this.opts.arena,teamSize:this.opts.teamSize,ready:1+this.peers.filter(p=>p.ready).length,quick:this.quick,km:2,lighting,night:lighting==='night',map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
+  return {looks:[D.Wardrobe.clean(this.opts.appearance),...this.peers.map(h=>h.appearance)],arena:this.opts.arena,teamSize:this.opts.teamSize,ready:1+this.peers.filter(p=>p.ready).length,quick:this.quick,km:2,lighting,night:lighting==='night',map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
  }
  roster(){
   const opts=this.config();
@@ -242,7 +242,7 @@ class Room{
   if(!this.started)this.roster();
   else if(this.game){
     const a=this.game.actors[h.id];a.ads=false;a.air=0;a.healing=a.reloading=0;this.inputs[h.id]={};
-    if(a.alive)this.game.hurt(a,10000,null);
+    if(a.alive)this.game.hurt(a,10000,null,true);
     this.game.event('notice',{text:a.name+' left',detail:'Player disconnected'},-1);
   }
  }

@@ -2,8 +2,8 @@
 'use strict';
 const {t}=D.locale;
 const $=id=>document.getElementById(id);
-const labels={med:'Medkit',band:'Bandage',boost:'Energy drink',vest:'Armor'};
-const icons={med:'med',band:'bandage',boost:'energy',vest:'armor'};
+const labels={helmet:'Helmet',med:'Medkit',band:'Bandage',boost:'Energy drink',vest:'Armor'};
+const icons={helmet:'armor',med:'med',band:'bandage',boost:'energy',vest:'armor'};
 const colors={med:'#92f6bd',band:'#ffe9bb',boost:'#ffcf48',vest:'#81e7ff'};
 function boxName(g,o){
  if(o.k==='pack')return t(g.actors[o.owner].team===g.me.team?'Squad crate':'Enemy crate');
@@ -15,7 +15,7 @@ function itemInfo(k,qty,m,bag){
  if(k.startsWith('scope'))return [n+'× '+t('Scope'),m.scopes.includes(n)?t('Equipped'):t('Pick up'),'<svg><use href="#scope"/></svg>','#7adeff'];
  if(k.startsWith('gun')){
   const note=bag?t(m.wep===n?'In hand':'Equip')+' · '+m.loaded[n]+' / '+m.reserve[n]:
-   m.slots.includes(n)?t('Spare')+' · '+(qty-1)+' '+t('rds'):t('Swap')+' '+D.weapons[m.wep].name;
+   m.slots.includes(n)?t('Spare')+' · '+(qty-1)+' '+t('rds'):m.slots.length<2?t('Pick up'):t('Swap')+' '+D.weapons[m.wep].name;
   return [gun.name+' '+gun.type,note,D.silhouette(n),gun.color];
  }
  const ammo=k.startsWith('ammo');
@@ -66,6 +66,7 @@ function inventory(getGame,act,unmap){
   activeIndex=quick.indexOf(m.wep);
   for(let i=0;i<2;i++){
     const n=quick[i],button=$('slot'+i),gun=D.weapons[n],active=n===m.wep;
+    button.hidden=!gun;if(!gun)continue;
     const stamp=[D.locale.lang,n,active,m.loaded[n],m.reserve[n]].join(',');
     if(button.dataset.display===stamp)continue;
     button.dataset.display=stamp;
@@ -92,7 +93,7 @@ function inventory(getGame,act,unmap){
   if($('bag').getAttribute('aria-pressed')!==String(isBag()))$('bag').setAttribute('aria-pressed',isBag());
   if(!panel)return;
   const own=isBag();
-  const entries=own?[...m.slots.map(n=>['gun'+n,1]),...D.aid.map((a,i)=>[a.id,m.stock[i]]),['vest',m.plates],...m.reserve.flatMap((v,i)=>v?[['ammo'+i,v]]:[])]:Object.entries(panel.items);
+  const entries=own?[...m.slots.map(n=>['gun'+n,1]),...D.aid.map((a,i)=>[a.id,m.stock[i]]),['vest',m.plates],...m.reserve.flatMap((v,i)=>v?[['ammo'+i,v]]:[])].filter(x=>x[1]):Object.entries(panel.items);
   const stamp=JSON.stringify([discard,m.bag,D.load(m),m.scopes,own?'bag':g.map.pickups.indexOf(panel),entries,near.length,m.slots,m.wep,own?m.loaded:null,own?m.reserve:null]);
   if(stamp===signature)return;
   signature=stamp;
@@ -107,7 +108,7 @@ function inventory(getGame,act,unmap){
   for(const [k,qty] of entries){
    const [name,detail,image,color]=itemInfo(k,qty,m,own);
    const b=document.createElement('button');
-   b.className='item';b.disabled=!qty||own&&discard&&k.startsWith('gun')||k.startsWith('bag')&&Number(k.slice(3))<=m.bag||k.startsWith('scope')&&m.scopes.includes(Number(k.slice(5)));b.style.setProperty('--tint',color);
+   b.className='item';b.disabled=k==='helmet'&&!!m.helmet||!qty||own&&discard&&k.startsWith('gun')||k.startsWith('bag')&&Number(k.slice(3))<=m.bag||k.startsWith('scope')&&m.scopes.includes(Number(k.slice(5)));b.style.setProperty('--tint',color);
    b.classList.toggle('inhand',own&&k==='gun'+m.wep);
    b.innerHTML='<span>'+image+'</span><div><strong></strong><small></small></div>';
    b.querySelector('strong').textContent=name;b.querySelector('small').textContent=discard&&!k.startsWith('gun')?t('Drop')+' · '+qty:detail;

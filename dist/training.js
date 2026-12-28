@@ -1,0 +1,98 @@
+// Local practice is never registered in the online queue or sent in room configuration.
+(function(D){
+'use strict';
+const {dist,sin,cos,atan,angle,len,clamp}=D;
+const levels=[
+ {range:50,turn:2.45,scatter:.091,think:.51,wait:.72},
+ {range:83,turn:3.9,scatter:.045,think:.30,wait:.36},
+ {range:135,turn:5.2,scatter:.022,think:.17,wait:.17}
+];
+function sight(g,a,b,limit){
+ return b!==a&&b.alive&&!b.air&&b.team!==a.team&&dist(a,b)<limit&&g.map.clear(a,b);
+}
+function plan(g,a,brain,l){
+ const map=g.map,weapon=g.gun,enemy=g.actors.filter(b=>sight(g,a,b,l.range)).sort((u,v)=>dist(a,u)-dist(a,v))[0];
+ if(enemy!==brain.enemy){brain.wait=l.wait+g.r()*.18;brain.enemy=enemy}
+ if(a.wep<0||!a.loaded[a.wep]&&!a.reserve[a.wep]){
+  const crate=map.pickups.find(o=>g.canLoot(o)&&Object.keys(o.items).some(k=>k.startsWith('gun')));
+  if(crate)g.take([map.pickups.indexOf(crate),'all']);
+  if(a.wep>=0&&!a.loaded[a.wep])g.reload();
+ }
+ if(a.hp<58&&!enemy&&a.stock[0]&&!a.healing)g.heal(0);
+ const ring=g.zone;
+ if(a.danger>0||g.closing&&dist(a,ring)>ring.r*.75){
+  brain.goal=ring;brain.cover=false;
+ }else if(a.wep<0){
+  let d=Infinity;
+  for(const o of map.pickups){
+   const score=dist(a,o);
+   if(d>score&&o.live&&o.items&&Object.keys(o.items).some(k=>k.startsWith('gun'))){brain.goal=o;d=score}
+  }
+ }else if(enemy){
+  const far=dist(a,enemy)>Math.min(weapon.range*.65,35);
+  brain.cover=false;
+  if(a.hp<58||a.reloading){
+   for(const o of map.within(a.x-11,a.z-11,a.x+11,a.z+11)){
+    if(o.h<1.2||dist(a,o)>10)continue;
+    const t=atan(o.x-enemy.x,o.z-enemy.z);
+    const p={x:o.x+sin(t)*(o.w*.5+1.68),z:o.z+cos(t)*(o.d*.5+1.68),y:0};
+    if(map.open(p.x,p.z,.55)&&!map.clear(p,enemy)){brain.goal=p;brain.cover=true;break}
+   }
+  }
+  if(!brain.cover)brain.goal=far?enemy:{x:a.x+cos(a.yaw)*a.side*4,z:a.z-sin(a.yaw)*a.side*4};
+ }else if(!brain.goal||dist(a,brain.goal)<4||brain.goal===brain.lastEnemy||brain.goal.live===false||brain.stuck>1.2){
+  const z=g.zone,r=Math.min(z.r*.58,260);
+  const target=map.safe[Math.floor(g.r()*map.safe.length)];
+  brain.goal=target&&dist(target,z)<r?target:map.near(z.x+(g.r()-.5)*r,z.z+(g.r()-.5)*r,.7);
+  brain.cover=false;
+ }
+ brain.lastEnemy=enemy;
+ brain.error=(g.r()-.5)*2*l.scatter;
+ if(g.r()<.15)a.side*=-1;
+}
+function bot(g,a,dt){
+ const brain=a.brain,l=levels[g.difficulty];
+ if(a.air){
+  if(a.air===3&&g.skyTime>=brain.exit){
+   const f=g.flight;
+   const pick=g.map.pickups.filter(o=>o.live).sort((u,v)=>dist(u,f)-dist(v,f));
+   const dest=pick[(a.i*7)%Math.min(17,pick.length)]||g.map.places[0];
+   g.mark([dest.x??dest[1],dest.z??dest[2]]);g.exit();
+  }
+  g.descend(a,dt);return
+ }
+ brain.timer-=dt;brain.wait-=dt;
+ if(brain.timer<=0){plan(g,a,brain,l);brain.timer=l.think+g.r()*.1}
+ const target=brain.goal||g.zone,e=brain.enemy;
+ const canSee=e&&sight(g,a,e,l.range)&&!a.healing;
+ const focus=canSee?e:target;
+ const bearing=atan(focus.x-a.x,focus.z-a.z)+(canSee?brain.error:0);
+ const turn=angle(bearing-a.yaw);
+ a.yaw=angle(a.yaw+clamp(turn,-dt*l.turn,dt*l.turn));
+ a.pitch=canSee?clamp(atan(e.y+1.13-a.y-1.83,dist(a,e)+3)+brain.error*.32,-.55,.48):-.05;
+ const fire=canSee&&Math.abs(turn)<.125&&brain.wait<=0&&dist(a,e)<g.gun.range;
+ if(fire&&a.wep>=0&&!a.loaded[a.wep])g.reload();
+ const path=atan(target.x-a.x,target.z-a.z);
+ let move=path;
+ if(brain.stuck>.35||!g.map.open(a.x+sin(path)*1.36,a.z+cos(path)*1.36,.5)){
+  for(const rot of [1,-1,1.56,-1.56,2.42,-2.42,3.14]){
+   const t=path+rot*a.side;
+   if(g.map.open(a.x+sin(t)*1.76,a.z+cos(t)*1.76,.56)){move=t;break}
+  }
+ }
+ const speed=dist(a,target)<1.7?0:canSee?.62:1;
+ const x=a.x,z=a.z;
+ a.crouch=!!brain.cover&&dist(a,target)<3;
+ g.drive(dt,{x:sin(move-a.yaw)*speed,z:cos(move-a.yaw)*speed,fire,sprint:!canSee&&a.danger>0});
+ brain.stuck=speed&&len(x-a.x,z-a.z)<.3*dt?brain.stuck+dt:0;
+ if(brain.stuck>.7){a.side*=-1;brain.goal=null;brain.stuck=0}
+}
+D.trainingStep=(g,dt)=>{
+ if(!g.training)return;
+ for(const a of g.actors){
+  if(a.human||!a.alive||g.state!=='live')continue;
+  if(!a.brain)a.brain={exit:1.9+(a.i-1)*2.38+g.r(),timer:0,wait:0,stuck:0};
+  g.with(a.i,()=>bot(g,a,dt));
+ }
+};
+})(globalThis.Drop);

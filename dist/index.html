@@ -12,8 +12,8 @@
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=7india">
-<link rel="stylesheet" href="india.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="india.css?v=8">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -76,13 +76,14 @@
   <div class="options">
    <button id="level" aria-label="Choose map"><small id="maplabel">Map</small><span id="levelname">Ahmedabad</span><svg><use href="#edit"/></svg></button>
    <button id="team" aria-label="Choose mode"><small>Mode</small><span id="teamname">Solo</span><svg><use href="#edit"/></svg></button>
-   <button id="arm" aria-label="Choose weapon"><small>Weapon</small><span id="armname">Ranger AR</span><svg><use href="#edit"/></svg></button>
+   <button id="arm" aria-label="Clothes"><small>Clothes</small><span id="armname">Tactical</span><svg><use href="#edit"/></svg></button>
   </div>
   <div class="actions">
    <button id="play" class="primary"><svg><use href="#chute"/></svg>Find match</button>
    <button id="friends" class="secondary"><svg><use href="#group"/></svg>Private room</button>
   </div>
  </section>
+ <button id="practice"><svg><use href="#scope"/></svg>Bot training</button>
  <button id="sector" aria-label="Choose battleground">
   <canvas width="164" height="164"></canvas>
   <span><small id="stateTag"></small><strong id="placeTag"></strong><em id="coordTag"></em></span>
@@ -94,8 +95,8 @@
  <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
  <div id="look"></div>
  <div id="hud">
-  <div class="counter"><div>Alive <strong id="left">0</strong></div><div>Kills <strong id="kills">0</strong></div></div>
-  <div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
+  <div class="counter"><div>Alive <strong id="left">0</strong></div><div>Kills <strong id="kills">0</strong></div><small id="fps"></small></div>
+  <div id="practiceFlag" hidden></div><button id="revive" class="primary" hidden>Revive</button><div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
   <button id="map" aria-label="Toggle battle map"><canvas width="512" height="512"></canvas></button>
@@ -125,7 +126,7 @@
      <div><svg><use href="#med"/></svg><div class="track"><i id="hpbar"></i></div><span id="hp">100</span></div>
     </div>
    </div>
-   <div id="weapons">
+   <div id="weapons"><span id="hands" hidden>Fists</span>
     <button id="slot0" class="gun"><span></span><div></div><strong></strong></button>
     <button id="slot1" class="gun"><span></span><div></div><strong></strong></button>
    </div>
@@ -158,9 +159,26 @@
    <button data-lang="hi" lang="hi"><small>HI</small><span>हिन्दी</span></button>
   </div>
  </section>
+ <section class="panel" id="clothes" hidden>
+  <button id="closeModel" class="icon dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <div class="tryon"><canvas id="model" width="360" height="540" aria-label="Drag to rotate character"></canvas>
+   <div><button id="rotateModel" class="secondary">360°</button><button id="zoomModel" class="secondary">Face</button></div>
+  </div>
+  <div id="fitting"><h2>Clothes</h2><div id="pieces"></div>
+   <div class="tail"><button class="secondary" id="resetModel">Reset</button><button id="wear" class="primary">Save outfit</button></div>
+  </div>
+ </section>
+ <section class="panel" id="training" hidden>
+  <button id="closeTraining" class="icon dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <h2>Bot training</h2><div id="tsector" class="sub"></div>
+  <p>Solo practice against 11 bots. No online wins or rankings.</p>
+  <div id="difficulty"><button data-diff="0">Easy</button><button data-diff="1">Medium</button><button data-diff="2">Hard</button></div>
+  <p id="trainingStatus" role="status"></p>
+  <button class="primary" id="trainNow">Start training</button>
+ </section>
  <section class="panel" id="setup" hidden>
   <button id="exitsetup" class="icon" aria-label="Close setup"><svg><use href="#close"/></svg></button>
-  <nav class="tabs"><button data-tab="0">Map</button><button data-tab="1">Mode</button><button data-tab="2">Weapon</button></nav>
+  <nav class="tabs"><button data-tab="0">Map</button><button data-tab="1">Mode</button><button data-tab="2">Armory</button></nav>
   <div id="categories" class="chips" hidden><button>AR</button><button>SMG</button><button>Sniper</button><button>Other</button></div>
   <div id="choices"></div>
   <div id="settings" hidden>
@@ -219,7 +237,7 @@
    <dt><svg><use href="#bullet"/></svg> Fire</dt><dd>Hold to shoot. Drag to aim as you fire.</dd>
    <dt><svg><use href="#scope"/></svg> Scope</dt><dd>Tap the magnification to cycle scopes. Tap the sight to aim.</dd>
    <dt><svg><use href="#swap"/></svg> Weapon</dt><dd>Tap either weapon to equip it. Tap the circular arrow to reload.</dd>
-   <dt><svg><use href="#packicon"/></svg> Backpack</dt><dd>Two weapon slots. Swap guns at crates. Drop supplies to free space.</dd>
+   <dt><svg><use href="#packicon"/></svg> Backpack</dt><dd>Start with fists. Loot a crate for weapons, ammo and gear. Hold fire to punch while unarmed.</dd>
    <dt><svg><use href="#crouchicon"/></svg> Crouch</dt><dd>Lower your profile and reduce recoil. Tap again to stand.</dd>
    <dt><svg><use href="#med"/></svg> Medkit</dt><dd>Restore full health in 3.6s.</dd>
    <dt><svg><use href="#bandage"/></svg> Bandage</dt><dd>Heal 18 HP, up to 75.</dd>
@@ -264,5 +282,5 @@
 <button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=7"></script><script src="locations.js?v=7"></script><script src="island.js?v=7india"></script><script src="locale.js?v=7india"></script><script src="india.js?v=7"></script><script src="match.js?v=7india"></script><script src="render.js?v=7india"></script><script src="scenery.js?v=7india"></script><script src="cities.js?v=7"></script><script src="actors.js?v=7india"></script><script src="overlay.js?v=7india"></script><script src="vendor/peer.js?v=7india"></script><script src="network.js?v=7india"></script><script src="setup.js?v=7india"></script><script src="inventory.js?v=7india"></script><script src="game.js?v=7india"></script>
+<script src="brand.js?v=8"></script><script src="locations.js?v=8"></script><script src="island.js?v=8"></script><script src="locale.js?v=8"></script><script src="india.js?v=8"></script><script src="match.js?v=8"></script><script src="render.js?v=8"></script><script src="scenery.js?v=8"></script><script src="cities.js?v=8"></script><script src="wardrobe.js?v=8"></script><script src="clothes.js?v=8"></script><script src="training.js?v=8"></script><script src="actors.js?v=8"></script><script src="overlay.js?v=8"></script><script src="vendor/peer.js?v=8"></script><script src="network.js?v=8"></script><script src="setup.js?v=8"></script><script src="inventory.js?v=8"></script><script src="game.js?v=8"></script>
 </body></html>

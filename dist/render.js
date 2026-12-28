@@ -427,7 +427,7 @@ class Scanline{
    const end=Math.min(h,Math.ceil(y2)),mid=Math.ceil(y1),left=(x1-x0)/(y1-y0||1),right=(x2-x1)/(y2-y1||1);
    for(let y=Math.max(0,Math.ceil(y0));y<end;y++){
      const x=x0+(y-y0)*slope,q=y<mid?x0+(y-y0)*left:x1+(y-y1)*right;
-     const l=Math.max(0,Math.ceil(Math.min(q,x))),r=Math.min(w,Math.ceil(Math.max(q,x)));
+     const l=Math.max(0,Math.ceil(Math.min(q,x)-1e-6)),r=Math.min(w,Math.ceil(Math.max(q,x)-1e-6));
      if(l>=r)continue;
      let z=d0+(y-y0)*dd+(l-x)*zx;
      for(let i=y*w+l,last=y*w+r;i<last;i++,z+=zx)if(z>=depth[i]){depth[i]=z;pixels[i]=col}
@@ -573,11 +573,23 @@ class Surface{
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
     if(gl)gpu=createGpu(gl);
    }catch(e){console.warn('Graphics fallback',String(e));const alt=canvas.cloneNode(false);canvas.replaceWith(alt);canvas=alt;}
-   this.canvas=canvas;this.gpu=gpu;
+   this.canvas=canvas;this.gpu=gpu;this.ratio=1;this.frames=0;this.window=0;
    if(!gpu)this.cpu=new Scanline(canvas);
  }
+ // Use a long average and a dead band so crowded sectors do not cause resize thrashing.
+ adapt(dt){
+  if(dt<=0||dt>.28)return;
+  this.frames++;this.window+=dt;
+  if(this.window<1.5)return;
+  this.fps=Math.round(this.frames/this.window);
+  const scale=clamp(this.ratio+(this.fps<26?-.09:this.fps>48?.04:0),.64,1);
+  this.window=this.frames=0;
+  if(scale===this.ratio)return;
+  this.ratio=scale;this.size(this.width,this.height);
+ }
  size(w,h){
-  const k=this.gpu?Math.min(devicePixelRatio||1,1.55,Math.sqrt(1350000/(w*h))):Math.min(1.28,Math.sqrt(530000/(w*h)));
+  this.width=w;this.height=h;
+  const k=this.ratio*(this.gpu?Math.min(devicePixelRatio||1,1.55,Math.sqrt(1350000/(w*h))):Math.min(1.28,Math.sqrt(530000/(w*h))));
   this.canvas.width=Math.round(w*k);this.canvas.height=Math.round(h*k);
   if(this.cpu)this.cpu.resize(this.canvas.width,this.canvas.height);
  }

@@ -17,7 +17,7 @@ for(const [i,name,cap,delay,damage,range,kick,color] of [
 const maxZoom=w=>({SMG:2,SG:2,AR:4,LMG:4,DMR:8,SR:8})[w.type];
 const healthMass=[20,3,8],mass=n=>({SMG:1,AR:2,LMG:2,DMR:3,SR:5,SG:4})[weapons[n].type];
 const load=m=>m.reserve.reduce((s,n,i)=>s+n*mass(i),0)+m.plates*2+m.stock.reduce((s,n,i)=>s+n*healthMass[i],0);
-const capacity=m=>[0,340,510,690][m.bag];
+const capacity=m=>[74,340,510,690][m.bag];
 const aid=[
  {id:'med',name:'Medkit',time:3.6,limit:100,heal:100,hot:'E'},
  {id:'band',name:'Bandage',time:1.35,limit:75,heal:18,hot:'B'},
@@ -27,7 +27,8 @@ const names=['Aarav','Meera','Kabir','Diya','Arjun','Zoya','Vihaan','Ananya','De
 D.playerNames=names;
 const slot=(x,n=weapons.length)=>Number.isInteger(x)&&x>=0&&x<n?x:0;
 // A crate has one shared stock list. Its map index stays fixed through the round.
-const lootTypes=['bag1','bag2','bag3','scope2','scope4','scope6','scope8','med','band','boost','vest',...weapons.flatMap((_,n)=>['gun'+n,'ammo'+n])];
+const fists={name:'Fists',type:'Melee',range:2.15,cap:0,damage:22,delay:.43,reload:1};
+const lootTypes=['helmet','bag1','bag2','bag3','scope2','scope4','scope6','scope8','med','band','boost','vest',...weapons.flatMap((_,n)=>['gun'+n,'ammo'+n])];
 function supply(guns,rare=false){
  const items={};
  for(const n of new Set(guns)){items['gun'+n]=weapons[n].cap+1;items['ammo'+n]=weapons[n].cap*(rare?3:2)}
@@ -36,37 +37,39 @@ function supply(guns,rare=false){
 function spoils(a){
  const items={};
  // Gun values include one for the weapon itself, so even an empty gun can be picked up.
- for(const n of [a.wep,...a.slots]){
+ for(const n of a.slots){
    items['gun'+n]=a.loaded[n]+1;
    if(a.reserve[n])items['ammo'+n]=a.reserve[n];
  }
  for(let n=0;n<a.reserve.length;n++)if(a.reserve[n])items['ammo'+n]=a.reserve[n];
  for(let i=0;i<aid.length;i++)if(a.stock[i])items[aid[i].id]=a.stock[i];
- items['bag'+a.bag]=1;for(const scope of a.scopes)if(scope>1)items['scope'+scope]=1;
+ if(a.bag)items['bag'+a.bag]=1;if(a.helmet)items.helmet=1;for(const scope of a.scopes)if(scope>1)items['scope'+scope]=1;
  const plates=Math.ceil(a.armor)+a.plates;
  if(plates)items.vest=plates;
- return {x:a.x,z:a.z,k:'pack',extra:true,live:true,owner:a.i,items,changed:true};
+ return {x:a.x,z:a.z,k:'pack',extra:true,live:!!Object.keys(items).length,owner:a.i,items,changed:true};
 }
-function stockMap(map){
+function stockMap(map,r){
  let n=0;
  for(const o of map.pickups)if(o.k==='crate'||o.k==='case'){
-   const k=n++%weapons.length;
-   o.items=supply(o.k==='crate'?[5+(k%2)*6,k]:[k,(k+5)%weapons.length],o.k==='crate');
+   const k=Math.floor(r()*weapons.length);n++;
+   o.items=supply(o.k==='crate'?[5+(k%2)*6,k]:[k,(k+1+Math.floor(r()*11))%weapons.length],o.k==='crate');
+   if(r()<.35)o.items.helmet=1;
+   if(r()<.52&&o.k!=='crate'){delete o.items.bag2;o.items.bag1=1}
+   if(r()<.42)delete o.items.vest;
  }
  for(const b of map.blocks)if(b.kind==='crate')map.pickups.push({x:b.x,z:b.z,h:b.h,k:'cache',live:true,items:supply([n++%weapons.length])});
 }
 function soldier(p,i,g){
- const human=true,gun=slot(g.guns[i]);
- const zoom=weapons[gun].type==='SR'||weapons[gun].type==='DMR'?4:2;
- return {...p,i,human,air:3,leg:1,pin:null,target:null,guide:false,grace:0,
-   bag:1,scopes:[1,2,...(zoom===4?[4]:[])],
-   lens:weapons.map((w,n)=>n===gun?zoom:1),name:names[i],team:Math.floor(i/g.teamSize),place:0,killer:'',touch:g.touches[i]??g.touch,
+ const human=!g.training||i===0;
+ return {...p,i,human,helmet:0,down:0,rescue:0,partner:-1,look:g.looks[i],air:3,leg:1,pin:null,target:null,guide:false,grace:0,
+   bag:0,scopes:[1],
+   lens:weapons.map(()=>1),name:human?names[i]:'BOT · '+names[i],team:Math.floor(i/g.teamSize),place:0,killer:'',touch:g.touches[i]??g.touch,
    y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:100,armor:0,
    stride:0,move:0,think:0,aim:null,next:0,fire:0,side:g.r()>.5?1:-1,steer:0,frustrated:0,
    hit:0,goal:null,alive:true,frags:0,alert:0,seen:0,damage:0,
    pitch:-.055,ads:false,zoom:0,kick:0,red:0,source:0,pip:0,reward:0,danger:0,
-   wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(n===4?1:2):0),
-   crouch:false,duck:0,plates:0,healing:0,supply:0,stock:[2,5,2],boost:0,reloading:0,lastFoot:0};
+   wep:-1,slots:[],loaded:weapons.map(()=>0),reserve:weapons.map(()=>0),
+   crouch:false,duck:0,plates:0,healing:0,supply:0,stock:[0,0,0],boost:0,reloading:0,lastFoot:0};
 }
 // The scene, weather and room snapshots all use the same simulation clock.
 // Older builds saved a boolean. Preserve explicit Day even when saved as a string.
@@ -78,16 +81,20 @@ const lightMode=(mode,night)=>{
  return 'auto';
 };
 class Match{
- constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting,arena,teamSize,geometry}={}){
+ constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting,arena,teamSize,geometry,training=false,difficulty=1,looks=[]}={}){
   this.lighting=lightMode(lighting,night);this.lightStart=0;
   const geo=geometry||D.India?.loaded.get(arena);
   if(arena&&(!geo||geo.id!==arena))throw Error('Missing sector data');
   this.teamSize=teamSize|| (squad?4:1);
   if(arena&&(![1,2,4].includes(this.teamSize)||guns.length<2*this.teamSize||guns.length>16||guns.length%this.teamSize||me>=guns.length))throw Error('Incomplete human teams');
   this.map=new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
+  this.training=training===true;
+  this.difficulty=[0,1,2].includes(difficulty)?difficulty:1;
+  this.looks=guns.map((_,i)=>D.Wardrobe?.clean(looks?.[i]||D.Wardrobe.uniform(i)));
   this.map.spawn.length=guns.length;
-  stockMap(this.map);this.r=rng(seed);this.touch=touch;
-  this.squad=this.teamSize>1;this.guns=guns;this.touches=touches;this.humans=guns.length;this.index=me;
+  this.nextDrop=62;
+  stockMap(this.map,rng(seed^77413));this.r=rng(seed);this.touch=touch;
+  this.squad=this.teamSize>1;this.guns=guns;this.touches=touches;this.humans=this.training?1:guns.length;this.index=me;
   this.actors=this.map.spawn.map((p,i)=>soldier(p,i,this));this.me=this.actors[me];
   this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=this.actors.length;
   this.events=[];this.traces=[];this.floating=[];
@@ -119,7 +126,7 @@ class Match{
   const m=this.me;
   return m.alive?m:this.actors.find(a=>a.alive&&a.team===m.team)||this.actors.find(a=>a.alive)||m;
  }
- get gun(){return weapons[this.me.wep]}
+ get gun(){return weapons[this.me.wep]||fists}
  get teams(){return new Set(this.actors.filter(a=>a.alive).map(a=>a.team)).size}
  with(i,fn){const prev=this.me;this.me=this.actors[i];try{return fn()}finally{this.me=prev}}
  event(type,data={},to=this.me.i){this.events.push({type,...data,to})}
@@ -195,10 +202,10 @@ class Match{
    if(a.air===2&&a.y<100){a.air=1;if(!predict&&a.human)this.event('chute',{},a.i)}
    if(a.y>0||predict)return;
    Object.assign(a,this.map.near(a.x,a.z,1.15),{air:0,y:0,vy:0,pitch:-.06,next:2+this.r()*2,grace:3.5});
-   if(a.human){
+   {
     if(!this.map.pickups.some(o=>o.live&&o.items&&dist(o,a)<3)){
      const p=this.map.near(a.x+sin(a.yaw)*2.35+cos(a.yaw),a.z+cos(a.yaw)*2.35-sin(a.yaw),.8);
-     if(dist(a,p)<3.55&&this.map.clear(a,{...p,y:0}))this.map.pickups.push({...p,k:'case',owner:a.i,extra:true,live:true,items:supply([a.wep,(a.wep+2)%weapons.length]),changed:true});
+     if(dist(a,p)<3.55&&this.map.clear(a,{...p,y:0}))this.map.pickups.push({...p,k:'case',owner:a.i,extra:true,live:true,items:supply([Math.floor(this.r()*weapons.length)]),changed:true});
     }
     this.event('notice',{text:'Touchdown',detail:'Open nearby crates to choose your loot'},a.i);
     this.event('land',{},a.i);
@@ -217,7 +224,7 @@ class Match{
     if(eye+dy*t<.32)t=(eye-.32)/-dy;
   }
   const dark=this.darkness;
-  return {dark,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,m.lens[m.wep])-1)*m.zoom)),night:this.map.night,alt:m.y,
+  return {dark,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,(m.lens[m.wep]||1))-1)*m.zoom)),night:this.map.night,alt:m.y,
     rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
  }
  look(dx,dy){const m=this.me;if(!m.alive)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
@@ -231,7 +238,7 @@ class Match{
     const f=x*cam.fx+y*cam.fy+z*cam.fz;
     if(f<.2||f>this.gun.range+3)continue;
     const off=x*cam.rx+z*cam.rz,up=x*cam.ux+y*cam.uy+z*cam.uz;
-    const grace=f*((m.touch?.038:.015)+extra+(m.wep===3?.078:0))/(1+(m.lens[m.wep]-.5)*m.zoom);
+    const grace=f*((m.touch?.038:.015)+extra+(m.wep===3?.078:0))/(1+((m.lens[m.wep]||1)-.5)*m.zoom);
     if(Math.abs(off)>.43+grace||Math.abs(up)>.93-.23*b.duck+grace)continue;
     // A player in the reticle blocks a more distant aim-assist candidate.
     const direct=Math.abs(off)<.37&&Math.abs(up)<.84-.20*b.duck;
@@ -244,6 +251,13 @@ class Match{
  shoot(){
    const m=this.me,g=this.gun;
    if(!m.alive||m.air||this.state!=='live'||m.fire>0||m.reloading>0||m.healing>0)return;
+   if(m.down||m.rescue)return;
+   if(m.wep<0){
+    m.fire=fists.delay;this.event('step');
+    const b=this.actors.filter(b=>b.team!==m.team&&b.alive&&!b.air&&dist(m,b)<2.15&&Math.abs(b.y-m.y)<1.6&&Math.abs(angle(atan(b.x-m.x,b.z-m.z)-m.yaw))<.93&&this.map.clear(m,b)).sort((a,b)=>dist(m,a)-dist(m,b))[0];
+    if(b){this.hurt(b,fists.damage,m);m.pip=.13}
+    return
+   }
    if(m.loaded[m.wep]===0){this.reload();return}
    m.loaded[m.wep]--;m.fire=g.delay;m.seen=1;
    const cam=this.camera(),hit=this.findTarget(cam);
@@ -252,7 +266,7 @@ class Match{
    if(hit){
     const {b,f,off,up}=hit,head=up<-.4&&up>-.91&&Math.abs(off)<.365;
     const attenuation=m.wep===3?clamp(1.4-f*.044,.2,1):g.type==='SMG'&&f>42?.7:1;
-    const damage=Math.round(g.damage*(head?1.68:1)*attenuation);
+    const damage=Math.round(g.damage*(head?(b.helmet?1.12:1.68):1)*attenuation);
     this.hurt(b,damage,m);m.pip=.124;
     this.floating.push({x:b.x,y:b.y+1.97,z:b.z,t:.56,n:damage,head,owner:m.i});
     to={x:b.x,y:b.y+(head?1.65:1.15)-.5*b.duck,z:b.z};
@@ -264,8 +278,9 @@ class Match{
    this.traces.push({x:a.x+sin(a.yaw)*.78+cos(a.yaw)*.27,y:a.y+1.34-.53*a.duck,z:a.z+cos(a.yaw)*.78-sin(a.yaw)*.27,to:b,t:.096,owner:a.i});
    for(const m of this.actors)if(m.alive&&m.team!==a.team&&dist(a,m)<110)this.event('enemy',{d:dist(a,m),bearing:atan(a.x-m.x,a.z-m.z)},m.i);
  }
- hurt(a,amount,attacker){
+ hurt(a,amount,attacker,force=false){
    if(!a.alive||a.air||this.state!=='live'||(attacker&&attacker.team===a.team))return;
+   if(a.rescue>0){a.rescue=0;a.partner=-1}
    if(attacker){
     const blocked=Math.min(a.armor,.61*amount);a.armor-=blocked;amount-=blocked;a.hit=.13;
     if(a.human){
@@ -276,25 +291,46 @@ class Match{
    }
    a.hp=Math.max(0,a.hp-amount);
    if(a.hp>0)return;
-   a.alive=false;a.killer=attacker?attacker.name:'the zone';a.ads=false;a.healing=a.reloading=0;
+   if(this.squad&&!a.down&&!force&&this.actors.some(p=>p.team===a.team&&p!==a&&p.alive&&!p.down)){
+    a.down=24;a.hp=35;a.crouch=true;a.healing=a.reloading=a.boost=0;a.ads=false;a.knockedBy=attacker?.i;
+    this.event('feed',{text:a.name+' · Knocked'},-1);return;
+   }
+   a.down=0;a.alive=false;a.killer=attacker?attacker.name:'the zone';a.ads=false;a.healing=a.reloading=0;
    this.left--;this.map.pickups.push(spoils(a));
    if(attacker){
     attacker.frags++;attacker.reward=.4;
     if(attacker.human)this.event('frag',{name:a.name,detail:'Green crate · '+Math.ceil(dist(a,attacker))+' m'},attacker.i);
    }
    this.event('feed',{text:(attacker?attacker.name:'The zone')+'  /  '+a.name},-1);
+   if(!this.actors.some(b=>b.alive&&b.team===a.team&&!b.down)){
+    for(const b of this.actors)if(b.alive&&b.team===a.team&&b.down)this.hurt(b,10000,this.actors[b.knockedBy]||null,true);
+    if(this.state==='over'||a.place)return;
+   }
    if(!this.actors.some(b=>b.alive&&b.team===a.team)){
      const place=this.teams+1;
      for(const b of this.actors)if(b.team===a.team)b.place=place;
    }
-   if(this.teams<=1||!this.actors.some(a=>a.alive&&(a.human||this.squad&&a.team===0))){
+   if(this.teams<=1){
     for(const a of this.actors)if(!a.place)a.place=1;
     this.state='over';this.event('end',{},-1);
    }
  }
+ allyInReach(a=this.me){
+  if(!this.squad||a.air||a.down||!a.alive)return;
+  return this.actors.find(b=>b.team===a.team&&b.alive&&b.down&&dist(a,b)<3.3&&this.map.clear(a,b));
+ }
+ revive(){
+  const a=this.me,b=this.allyInReach(a);if(!b||a.rescue)return;
+  a.partner=b.i;a.rescue=4;a.ads=false;a.healing=a.reloading=0;
+ }
+ drop(){
+   const r=Math.min(this.zone.r*.5,275),p=this.map.near(this.zone.x+r*(2*this.r()-1),this.zone.z+r*(2*this.r()-1),1.2);
+   this.map.pickups.push({...p,live:true,extra:true,owner:0,k:'crate',items:{...supply([5,Math.floor(this.r()*12)],true),helmet:1},changed:true});
+   this.event('notice',{text:'Supply drop',detail:'Orange crate on the map'},-1);
+ }
  reload(){
    const m=this.me;
-   if(m.air||this.state!=='live'||!m.alive||m.healing||m.reloading||m.loaded[m.wep]===this.gun.cap)return;
+   if(m.wep<0||m.down||m.air||this.state!=='live'||!m.alive||m.healing||m.reloading||m.loaded[m.wep]===this.gun.cap)return;
    if(!m.reserve[m.wep]){
      if(!m.loaded[m.wep]&&!m.fire){
        const spare=m.slots.find(n=>m.loaded[n]||m.reserve[n]);
@@ -309,6 +345,7 @@ class Match{
    const m=this.me;
    if(m.air||this.state!=='live'||!m.alive)return;
    m.healing=m.reloading=0;
+   if(!m.slots.length||m.down)return;
    const cur=m.slots.indexOf(m.wep);
    m.wep=m.slots.includes(w)?w:m.slots[(cur+1)%m.slots.length];m.fire=.2;
    this.event('change');this.tell(this.gun.name,this.gun.type);
@@ -323,10 +360,10 @@ class Match{
  }
  jump(){let m=this.me;if(this.state==='live'&&m.alive&&m.y<.01){m.crouch=false;m.vy=5.88}}
  crouch(){if(this.state==='live'&&this.me.alive&&this.me.y<.01)this.me.crouch=!this.me.crouch}
- aim(){let m=this.me;if(!m.air&&this.state==='live'&&m.alive&&!m.healing)m.ads=!m.ads}
+ aim(){let m=this.me;if(m.wep>=0&&!m.down&&!m.air&&this.state==='live'&&m.alive&&!m.healing)m.ads=!m.ads}
  canLoot(o){
    const m=this.me;
-   if(m.air||!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
+   if(m.down||m.air||!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
    let x=o.x-m.x,z=o.z-m.z;
    if(o.k==='cache'){
      x-=clamp(x,-.81,.81);z-=clamp(z,-.81,.81);
@@ -339,7 +376,7 @@ class Match{
  }
  optic(value){
    const a=this.me;
-   if(!a.air&&a.scopes.includes(value)&&value<=maxZoom(this.gun)){a.lens[a.wep]=value;this.event('change')}
+   if(a.wep>=0&&!a.air&&a.scopes.includes(value)&&value<=maxZoom(this.gun)){a.lens[a.wep]=value;this.event('change')}
  }
  discard(key){
    const a=this.me;
@@ -368,7 +405,8 @@ class Match{
     const fit=(mass)=>Math.min(q,Math.floor(room()/mass));
     if(k.startsWith('bag')){
       if(n<=m.bag)continue;
-      o.items['bag'+m.bag]=1;m.bag=n;names.push('Backpack');q=0;
+      if(m.bag)o.items['bag'+m.bag]=1;m.bag=n;names.push('Backpack');q=0;
+    }else if(k==='helmet'){if(m.helmet)continue;m.helmet=1;q=0;names.push('Helmet');
     }else if(k.startsWith('scope')){
       if(m.scopes.includes(n))continue;
       m.scopes.push(n);m.scopes.sort((a,b)=>a-b);names.push(n+'×');q=0;
@@ -376,10 +414,13 @@ class Match{
     }else if(k.startsWith('gun')){
       const w=weapons[n];
       if(!m.slots.includes(n)){
-        if(key==='all')continue;
-        const old=m.wep;
-        o.items['gun'+old]=m.loaded[old]+1;
-        m.slots[m.slots.indexOf(old)]=n;m.loaded[n]=q-1;m.loaded[old]=0;
+        if(m.slots.length<2)m.slots.push(n);
+        else{
+         if(key==='all')continue;
+         const old=m.wep;o.items['gun'+old]=m.loaded[old]+1;
+         m.slots[m.slots.indexOf(old)]=n;m.loaded[old]=0;
+        }
+        m.loaded[n]=q-1;
         m.lens[n]=m.scopes.filter(s=>s<=maxZoom(w)).at(-1);
         equip=n;names.push(w.name+' '+w.type);q=0;
       }else if(q>1){
@@ -449,6 +490,17 @@ class Match{
  }
  drive(dt,input={},predict=false){
    const m=this.me;if(!m.alive)return;
+   if(m.down){
+    m.duck=1;m.ads=false;m.move=0;
+    if(!predict){m.down-=dt;if(m.down<=0)this.hurt(m,10000,this.actors[m.knockedBy]||null,true)}
+    return;
+   }
+   if(m.rescue&&!predict){
+    const b=this.actors[m.partner];
+    if(input.fire||input.z||input.x||!b?.down||!b.alive||dist(b,m)>=3.3||!this.map.clear(m,b)){m.rescue=0;m.partner=-1}
+    else if((m.rescue=Math.max(0,m.rescue-dt))===0){b.down=0;b.hp=36;b.knockedBy=null;b.crouch=false;m.partner=-1;this.event('feed',{text:b.name+' · Revived'},-1)}
+    else return;
+   }
    const strafe=input.x||0,forward=input.z||0,mag=Math.max(1,len(strafe,forward));
    if(input.turn||input.tilt)this.look((input.turn||0)*dt*2.3,(input.tilt||0)*dt*1.38);
    const c=cos(m.yaw),s=sin(m.yaw);
@@ -492,7 +544,9 @@ class Match{
  step(dt,input={},inputs=[]){
    if(this.state==='over')return;
    this.skyTime+=dt;this.syncLight();
-   if(this.humans>1&&this.skyTime>=this.flight.span-.15)for(const a of this.actors)if(a.air===3)this.with(a.i,()=>this.exit());
+   if(this.training)D.trainingStep(this,dt);
+   if(this.started&&this.clock>=this.nextDrop&&this.zone.r>72){this.nextDrop+=85;this.drop()}
+   if(this.actors.length>1&&this.skyTime>=this.flight.span-.15)for(const a of this.actors)if(a.alive&&a.air===3)this.with(a.i,()=>this.exit());
    if(this.started){this.clock+=dt;this.updateRing(dt);if(this.state!=='live')return}
    for(const a of this.actors){
     if(!a.alive)continue;

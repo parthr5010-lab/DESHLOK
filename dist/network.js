@@ -2,18 +2,18 @@
 (function(D){
 'use strict';
 const {clamp,angle,slot}=D;
-const channels=typeof BroadcastChannel!=='undefined';
-const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='dropline-tide-v3-';
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='dropline-tide-v4-';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),n=>alphabet[n%32]).join('');
 const finite=(n,limit=1)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,-limit,limit):0;
 const round=n=>Math.round(n*1000)/1000;
-const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom'];
-const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer'];
+const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck'];
+const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates'];
 function snapshot(g,index,events){
  const m=g.actors[index];
  return {t:'world',clock:round(g.clock),drop:round(g.drop),zone:g.zone,closing:g.closing,until:g.until,state:g.state,
   actors:g.actors.map(a=>shared.map(k=>round(a[k]))),kit:privateKeys.map(k=>m[k]),
-  pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.k==='pack').map(p=>[round(p.x),round(p.z)]),
+  pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.k==='pack').map(p=>[round(p.x),round(p.z),p.owner]),
+  changes:g.map.pickups.flatMap((o,i)=>o.live&&o.changed?[[i,o.items]]:[]),
   traces:g.traces.slice(-16),floating:g.floating.filter(p=>p.owner===index),events};
 }
 function restore(g,p){
@@ -33,15 +33,27 @@ function restore(g,p){
  }
  privateKeys.forEach((k,i)=>m[k]=p.kit[i]);
  const n=p.pickups.length-p.bags.length;
- for(const [i,[x,z]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x,z,k:'pack'});
+ if(!Array.isArray(p.changes)||p.bags.length>16||n!==g.map.pickups.filter(o=>o.k!=='pack').length)throw Error('Bad crate list');
+ for(const [i,[x,z,owner]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x:finite(x,90),z:finite(z,90),owner:slot(owner,16),k:'pack',items:{}});
  for(const [i,o] of g.map.pickups.entries())o.live=p.pickups[i]==='1';
+ for(const [id,items] of p.changes){
+   const o=g.map.pickups[id];if(!Number.isInteger(id)||!o?.items)throw Error('Unknown crate');
+   const safe={};
+   for(const key of Object.keys(items)){
+    const qty=items[key];
+    if(!D.lootTypes.includes(key)||!Number.isSafeInteger(qty)||qty<=0||qty>100000)throw Error('Bad supply');
+    safe[key]=qty;
+   }
+   o.items=safe;
+ }
  for(const e of p.events.slice(0,70))g.events.push(e);
 }
 function act(g,cmd,k){
  if(!g.me.alive)return;
- if(cmd==='heal')g.heal(slot(k,3));
+ if(cmd==='take')g.take(k);
+ else if(cmd==='heal')g.heal(slot(k,3));
  else if(cmd==='swap')g.swap(slot(k,6)===k?k:undefined);
- else if(['jump','aim','reload','shoot'].includes(cmd))g[cmd]();
+ else if(['jump','aim','reload','shoot','crouch','plate'].includes(cmd))g[cmd]();
 }
 class Room{
  constructor(owner,opts,cb){
@@ -51,14 +63,16 @@ class Room{
  }
  start(){
   this.cb.status(this.owner?'Opening room…':'Looking for room…');
-  if(channels){
-    try{
-      this.bc=new BroadcastChannel(prefix+this.code);this.bc.onmessage=e=>this.local(e.data);
-      if(!this.owner)this.bc.postMessage({src:this.token,dest:'owner',body:{t:'knock',v:3,gun:this.opts.gun,touch:this.opts.touch}});
-    }catch{}
-  }
-  this.peerTimer=setTimeout(()=>{if(this.id<0||this.owner)this.connect()},this.owner?5:720);
-  this.heart=setInterval(()=>this.beat(),1000);
+  // Keep one room seat in this browser profile. Other players join from their own devices.
+  const connect=()=>{if(!this.dead)this.connect()};
+  if(navigator.locks?.request){
+   navigator.locks.request('dropline-seat',{ifAvailable:true},lock=>{
+    if(this.dead)return;
+    if(!lock)return this.fail('This device already has a room open. Use a different device.');
+    return new Promise(done=>{this.release=done;connect()});
+   }).catch(()=>{if(!this.peer)connect()});
+  }else connect();
+  if(!this.dead)this.heart=setInterval(()=>this.beat(),1000);
  }
  connect(){
   if(this.dead||this.started)return;
@@ -71,11 +85,11 @@ class Room{
     if(this.owner){this.cb.status('Room ready · Send the code to friends');this.roster()}
     else if(this.id<0){
      this.cb.status('Contacting the host…');
-     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:3}});
+     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:4}});
      this.bind(link);
     }
    });
-   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=3||link.metadata?.v!==3)link.close();else this.bind(link)});
+   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=3||link.metadata?.v!==4)link.close();else this.bind(link)});
    peer.on('error',e=>{
      if(this.dead||this.started||(!this.owner&&this.id>=0))return;
      if(this.owner&&e.type==='peer-unavailable')return;
@@ -87,15 +101,14 @@ class Room{
   }catch{this.unavailable()}
  }
  unavailable(){
-  if(this.owner&&this.bc){this.open=false;this.cb.status('Online server unavailable. Same-browser tabs only.')}
-  else this.fail('Could not connect. Check your network and retry.');
+  this.fail('Could not connect. Check your network and retry.');
  }
  bind(link){
   let player;
   const rtc=link.peerConnection;
   if(this.owner){
    this.cb.status('A friend is connecting…');
-   setTimeout(()=>{if(!this.dead&&!this.started&&!player&&!link.open){link.close();this.cb.status('Direct connection timed out. Try the same Wi-Fi or Split Screen.')}},24500)
+   setTimeout(()=>{if(!this.dead&&!this.started&&!player&&!link.open){link.close();this.cb.status('Direct connection timed out. Try connecting both devices to the same Wi-Fi.')}},24500)
   }
   else this.cb.status('Establishing direct connection…');
   rtc?.addEventListener('iceconnectionstatechange',()=>{
@@ -111,7 +124,7 @@ class Room{
   link.on('open',()=>{
    if(this.dead||this.started||(!this.owner&&this.id>=0))return link.close();
    this.cb.status(this.owner?'Room ready · Send the code to friends':'Getting player list…');
-   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:3,gun:this.opts.gun,touch:this.opts.touch})}
+   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:4,gun:this.opts.gun,touch:this.opts.touch})}
   });
   link.on('data',p=>{
    if(this.dead||!p||typeof p!=='object')return;
@@ -123,20 +136,8 @@ class Room{
   const lost=()=>{if(this.dead)return;if(this.owner&&player)this.remove(player);else if(!this.owner&&link===this.server)this.fail('The host disconnected.')};
   link.on('close',lost);link.on('error',lost);
  }
- local(msg){
-   if(this.dead||!msg?.body)return;
-   const {src,dest,body}=msg;
-   if(this.owner&&dest==='owner'){
-    const player=this.peers.find(h=>h.uid===src);
-    if(player)this.receive(player,body);
-    else if(body.t==='knock')this.admit(body,p=>this.bc?.postMessage({src:'owner',dest:src,body:p}),src);
-   }else if(!this.owner&&src==='owner'&&dest===this.token&&!this.server){
-    this.up=p=>this.bc?.postMessage({src:this.token,dest:'owner',body:p});
-    this.client(body);
-   }
- }
  admit(p,send,uid){
-   if(this.started||this.peers.length>=3||p.v!==3){send({t:'bye',reason:'This room is full or in a match.'});return}
+   if(this.started||this.peers.length>=3||p.v!==4){send({t:'bye',reason:'This room is full or in a match.'});return}
    if(this.peers.some(h=>h.uid===uid))return;
    const h={uid,send,id:0,gun:slot(p.gun),touch:!!p.touch,queue:[],last:performance.now(),lastInput:0};
    this.peers.push(h);this.roster();return h;
@@ -214,17 +215,17 @@ class Room{
    if(!this.open&&++this.clock===12&&!this.started)this.unavailable();
    for(const h of [...this.peers]){if(time-h.last>16000)this.remove(h);else h.send({t:'pulse'})}
   }else{
-   if(time-this.lastSeen>(this.started?18000:24000))return this.fail(this.started?'The host disconnected.':'Direct connection timed out. Try the same Wi-Fi or Split Screen.');
+   if(time-this.lastSeen>(this.started?18000:24000))return this.fail(this.started?'The host disconnected.':'Direct connection timed out. Try connecting both devices to the same Wi-Fi.');
    if(this.up)this.up({t:'pulse'});
   }
  }
  fail(msg){if(!this.dead){this.close();this.cb.lost(msg)}}
  close(){
   if(this.dead)return;
-  this.dead=true;clearInterval(this.heart);clearTimeout(this.peerTimer);
+  this.dead=true;clearInterval(this.heart);
   if(this.owner){for(const h of this.peers)h.send({t:'bye',reason:'The host closed the room.'})}
   else this.up?.({t:'leave'});
-  this.bc?.close();this.bc=null;
+  this.release?.();this.release=null;
   const p=this.peer;setTimeout(()=>p?.destroy(),300);
  }
 }

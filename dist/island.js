@@ -140,7 +140,7 @@ class Island{
  }
  clear(a,b){
   const x=b.x-a.x,z=b.z-a.z;
-  return this.cast(a.x,a.y+1.49,a.z,x,b.y-a.y-.18,z,1)>.998;
+  return this.cast(a.x,a.y+1.49-(a.duck||0)*.53,a.z,x,b.y-a.y-.18+(a.duck||0)*.53-(b.duck||0)*.45,z,1)>.998;
  }
  move(u,dx,dz){
   const r=.39;

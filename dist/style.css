@@ -209,3 +209,215 @@ kbd{font:inherit;padding:4px;background:#031521b3;border:1px solid #fff8;border-
 }
 @media(max-width:370px){#loadout button{padding:0 4px}#reloadgun svg{display:none}.meters{width:29vw}}
 @media(max-height:345px) and (orientation:landscape){#hud{--joystick:84px;--fire:57px;--btn:43px}#jump{bottom:calc(var(--pb) + 17vh)}#note{top:26%}#fire{right:calc(var(--px) + 11vw)}}
+/* Loadout and map selection */
+.options{display:flex;gap:9px;width:clamp(435px,37vw,650px)}
+.options button{display:grid;grid-template-columns:auto 1fr;align-items:center;justify-content:start;gap:3px 7px;text-align:left;padding:10px 14px;border:1px solid #e5f4fa40;border-radius:5px;background:#061c29ba;flex:1.15;white-space:nowrap;backdrop-filter:blur(9px)}
+.options #team{flex:.78}
+.options button small{color:var(--gold);font:700 11px/1.25 Space,sans-serif;letter-spacing:.13em;text-transform:uppercase;grid-column:1/3}
+.options button span{font:700 clamp(19px,1.58vw,27px)/1 Barlow,sans-serif;letter-spacing:.015em;text-transform:uppercase}
+.options button svg{width:14px;height:14px;color:#bfcfd6;justify-self:end}
+.actions{margin-top:clamp(18px,3.5vh,44px);width:clamp(435px,37vw,650px);gap:10px}
+.actions .secondary{flex:1}
+#shade{background:#00111cdd}
+#setup{width:min(830px,100%);align-self:center}
+#exitsetup,#exitroom{position:absolute;top:0;right:0}
+.tabs{display:flex;gap:clamp(9px,2.8vw,34px);height:48px;margin-right:56px}
+.tabs button{color:#b9c8d1;font:var(--display);font-size:clamp(20px,3.4vw,29px);text-transform:uppercase;letter-spacing:.05em;height:100%;border-bottom:3px solid transparent}
+.tabs button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#choices{display:grid;gap:14px;margin:24px 0}
+#choices.maps{grid-template-columns:repeat(3,1fr)}
+#choices.modes,#choices.weapons{grid-template-columns:repeat(2,1fr)}
+.option{display:flex;flex-direction:column;align-items:flex-start;position:relative;border-radius:8px;background:#102c3be6;border:2px solid #ffffff30;overflow:hidden;text-align:left;padding:0;justify-content:flex-start;gap:0}
+.option[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(135deg,#544225,#26363a)}
+.option[aria-pressed=true]:after{content:'✓';background:var(--gold);color:var(--navy);position:absolute;top:-1px;right:-1px;text-align:center;padding:3px 6px;border-radius:0 0 0 8px;font:bold 15px/1 Arial}
+.option canvas{width:100%;display:block;aspect-ratio:1.92;object-fit:cover;min-width:0}
+.option>div{padding:16px}
+.option strong{display:block;font:var(--display);font-size:clamp(25px,3.1vw,35px);text-transform:uppercase;letter-spacing:.025em}
+.option p{font-size:14px;color:#cbdbe0;margin-bottom:0}
+.option small{display:block;color:var(--gold);font-size:12px;letter-spacing:.055em;text-transform:uppercase;margin-bottom:6px}
+.option em{color:var(--paint);font-style:normal;font-size:.77em}
+.teamicon{display:flex;padding:28px 16px 0;color:#86dded;font-size:31px}
+.weapons .option{flex-direction:row;align-items:center}
+.weapons strong{font-size:25px}
+.weapons .option p{margin:4px 0 6px;font-size:13px}
+.weapons .option small{margin:0;color:#adc4d1;font-size:11px;letter-spacing:.02em}
+.option .gunart{width:35%;color:var(--paint);padding-right:0}
+.rifle{display:block;fill:currentColor;stroke:none;width:100%;height:auto;filter:drop-shadow(1px 4px 1px #0005)}
+#equip{width:200px}
+#room{width:min(444px,100%)}
+#room h2{font-size:clamp(36px,7vh,57px);margin-bottom:20px}
+#room .primary,#room .secondary{height:55px;width:100%;font-size:22px}
+#configroom{color:var(--gold);font-size:15px;padding:16px 5px}
+#joinform{display:flex;gap:9px;margin:15px 0}
+#joinform #join{width:28%}
+#code{width:0;flex:1;font:700 22px/1 Space,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:white;padding-left:15px;border-radius:5px;border:1px solid #bcdcee88;background:#081c29;user-select:text;-webkit-user-select:text;touch-action:auto}
+#code::placeholder{font-size:16px;color:#b2c8da}
+#room .tip{font-size:13px;color:#a9c0cd;text-align:left}
+#connection{font-size:14px;color:var(--gold);margin:15px 0}
+#connection:empty{display:none}
+#copy{display:flex;align-items:center;width:100%;font:700 30px/1 Space,sans-serif;letter-spacing:.18em;padding:14px 7px;color:var(--gold);border:1px dashed #d7e6ff5e;border-radius:5px}
+#copy svg{width:22px}
+#copy span{user-select:all;-webkit-user-select:all}
+#roommap{margin:12px 0;color:#ccdce9}
+#players{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+#players>div{border-radius:5px;background:#253e4db0;padding:13px 8px;text-align:left;font-size:14px}
+#players>div small{color:#add9df;display:block;margin-top:4px}
+#players>div.you{background:#20697a8c;color:var(--ice)}
+#players .empty{color:#8ca2b0}
+button:disabled{opacity:.48;cursor:default}
+#cancelroom{margin-top:10px}
+#flash{white-space:normal;width:max-content;max-width:92%;background:#072132}
+#heldgun{position:absolute;right:var(--px);bottom:calc(var(--pb) + 60px);width:115px;filter:drop-shadow(0 0 4px #00101999)}
+#aidbar{position:absolute;bottom:var(--pb);right:calc(50% + min(12.5vw,150px) + 12px);display:flex;align-items:center;gap:7px}
+#aidbar .supplies{position:relative;width:46px;height:46px;font-size:19px;flex:none}
+#aidbar .supplies span{color:#fff;font-size:13px;position:absolute;right:-3px;bottom:-3px;background:#071d2b;border-radius:6px;min-width:17px}
+#bandbtn{background:#0b2337bd;color:#fff1c9}
+#boostbtn{background:#693616c2;color:#ffcf57}
+#boostbtn.active{border-color:var(--gold);background:#cf7800}
+#aidbar .empty{opacity:.48}
+#squadbar{position:absolute;top:calc(var(--py) + 49px);left:var(--px);display:grid;gap:3px;color:#e3fbff;font-size:12px}
+#squadbar div{background:#031826a6;padding:4px 8px;border-radius:3px;min-width:105px;border-left:3px solid #6df6ff;display:flex;justify-content:space-between;gap:10px}
+#squadbar span{color:#75f3ff}
+#hud:has(#squadbar:not([hidden])) #feed{top:calc(var(--py) + 134px)}
+#watch{position:absolute;left:50%;bottom:calc(var(--pb) + 5vh);transform:translateX(-50%);background:#051823b3;color:var(--ice);padding:8px 16px;border-radius:4px;text-align:center;white-space:nowrap}
+#pc{bottom:calc(var(--pb) + 8px);max-width:calc(36vw - 190px)}
+@media(max-width:1500px){#pc{display:none}}
+@media(hover:hover){.option:hover,.options button:hover{border-color:var(--gold)}}
+@media(max-width:980px),(max-height:600px){
+ .options,.actions{width:min(52vw,432px)}
+ .options{gap:6px}
+ .options button{padding:8px;gap:2px 4px}
+ .options button span{font-size:17px}
+ .options button small{font-size:10px}
+ .options button svg{width:11px;height:11px}
+ .actions .primary{width:50%}
+ .actions .secondary{font-size:19px}
+ #heldgun{width:81px;bottom:calc(var(--pb) + 49px)}
+ #squadbar{font-size:11px;top:calc(var(--py) + 38px);gap:2px}
+ #squadbar div{min-width:81px;padding:2px 5px}
+ #hud:has(#squadbar:not([hidden])) #feed{display:none}
+ #aidbar{gap:5px;right:calc(50% + min(12.5vw,150px) + 8px)}
+ #aidbar .supplies{width:39px;height:39px;font-size:16px}
+ #aidbar .supplies span{font-size:11px}
+ #stick{bottom:calc(var(--pb) + 14vh)}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .options,.actions{width:clamp(333px,49vw,460px)}
+ .options button{padding:6px 8px}
+ .actions{margin-top:15px;gap:7px}
+ .hero{margin-bottom:2vh}
+ h1{font-size:min(12.5vw,21vh)}
+ #lobby{background-position:center,center,60% 20%}
+ .actions .secondary{font-size:17px}
+ .tabs{height:37px}
+ #setup{width:min(790px,100%)}
+ #choices{gap:8px;margin:11px 0}
+ #choices.weapons{grid-template-columns:repeat(3,1fr)}
+ .option>div{padding:9px}
+ .option canvas{height:min(30vh,132px)}
+ .option p{font-size:12px}
+ .option strong,.weapons strong{font-size:21px}
+ .weapons .option p{display:none}
+ .weapons .option small{margin-top:6px;font-size:10px}
+ .weapons .option{min-height:72px}
+ .option .gunart{width:29%}
+ .option[aria-pressed=true]:after{font-size:12px;padding:2px 4px}
+ #room h2{font-size:34px;margin:0 0 10px}
+ #copy{font-size:24px;padding:8px}
+ #players{gap:6px;margin-bottom:8px}
+ #players>div{padding:6px}
+ #roommap,#connection{margin:7px 0}
+ #room .primary,#room .secondary{height:43px}
+ #configroom{padding:10px 4px}
+ #room .tip{font-size:12px}
+ #heldgun{display:none}
+}
+@media(max-aspect-ratio:4/5){
+ #tools{left:max(5vw,var(--px));right:auto}
+ .actions,.options{width:91vw;max-width:520px}
+ .options button{padding:10px 7px;gap:4px 2px}
+ .options button span{font-size:clamp(16px,4.1vw,23px)}
+ .options button small{font-size:10px}
+ .options button svg{display:none}
+ .options #team{flex:.71}
+ .hero{margin-bottom:13vh}
+ .actions{margin-top:15px}
+ .actions .secondary{font-size:clamp(16px,4.7vw,25px)}
+}
+@media(max-width:650px) and (orientation:portrait){
+ #choices.maps,#choices.modes,#choices.weapons{grid-template-columns:1fr}
+ #choices{gap:9px;margin:14px 0}
+ #choices .option{flex-direction:row;align-items:center}
+ #choices .option canvas{width:41%;height:100%;min-height:115px;position:absolute}
+ .maps .option>div{margin-left:41%}
+ .option>div{padding:12px}
+ .option strong{font-size:24px}
+ .option .gunart{width:29%}
+ .teamicon{width:34%;flex-wrap:wrap;justify-content:center;align-items:center;flex:none;font-size:24px;padding:6px}
+ .teamicon svg{width:42%}
+ .option p{font-size:13px}
+ .weapons .option>div{padding:8px}
+ .weapons strong{font-size:21px}
+ .weapons .option p{font-size:12px;margin:2px 0}
+ .weapons .option small{font-size:10px}
+ #equip{width:100%;--ht:48px}
+ .tabs{height:40px;gap:18px}
+ #room h2{margin:0 0 22px;font-size:37px}
+ #stick{bottom:calc(var(--pb) + 15.5vh)}
+ #life{left:var(--px);translate:0}
+ .meters{width:38vw}
+ #heldgun{width:83px}
+ #aidbar{left:var(--px);right:auto;bottom:calc(var(--pb) + 52px);gap:8px}
+ #squadbar{top:calc(var(--py) + 40px)}
+ #zone{font-size:10px}
+}
+@media(max-width:719px) and (orientation:landscape){
+ #life{left:48%}.meters{width:21vw}
+ #aidbar .supplies{width:35px;height:35px}
+ #aidbar{right:calc(52% + 11vw + 4px)}
+ #jump{bottom:calc(var(--pb) + 17vh)}
+ #fire{right:calc(var(--px) + 12vw)}
+ .options,.actions{width:317px}
+ .options button svg{display:none}
+}
+@media(max-height:340px) and (orientation:landscape){.hero{margin-bottom:3vh}.record{font-size:9px}.actions{margin-top:10px}.weapons .option{min-height:64px}}
+@media(max-width:360px){#configroom{font-size:13px}.options button span{font-size:15px}.tabs{gap:12px}}
+#room #splitplay{height:44px;font-size:18px;margin-bottom:8px;color:#a6ecf9;border-color:#99ddec69}
+#two-up{position:absolute;inset:0;display:flex;gap:3px;background:#041320;z-index:10}
+#two-up iframe{flex:1;min-width:0;min-height:0;width:100%;height:100%;border:0}
+#two-up>button{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#0b2033e6;padding:5px;border-radius:0 0 8px 8px}
+@media(orientation:portrait){
+ #two-up{flex-direction:column}
+ #two-up>button{left:0;top:50%;transform:translateY(-50%);border-radius:0 8px 8px 0}
+}
+.duoscreen{--px:6px;--py:6px;--pb:7px}
+.duoscreen #hud{--map:54px;--btn:39px;--fire:51px;--joystick:70px}
+.duoscreen #stick{bottom:calc(17vh + 14px);left:6vw}
+.duoscreen #scopebtn{bottom:calc(16vh + 68px);right:2vw}
+.duoscreen #jump{bottom:calc(16vh + 16px);right:2vw}
+.duoscreen #fire{right:calc(2vw + 47px);bottom:calc(16vh + 27px)}
+.duoscreen #map:not(.big){top:var(--py);right:calc(var(--px) + 42px)}
+.duoscreen #pause{width:35px;height:35px}
+.duoscreen #life{bottom:49px;left:50%;translate:-50% 0}
+.duoscreen .meters{width:min(32vw,180px);padding:2px 6px}
+.duoscreen #heldgun,.duoscreen #feed{display:none}
+.duoscreen #aidbar{left:12px;bottom:6px;right:auto;gap:6px}
+.duoscreen #aidbar .supplies{width:35px;height:35px}
+.duoscreen #loadout button{padding:0 6px;height:35px;min-width:60px}
+.duoscreen #loadout{right:9px;bottom:5px}
+.duoscreen #squadbar{top:38px}
+.duoscreen #squadbar div{font-size:10px;padding:1px 3px;min-width:64px}
+.duoscreen #zone{top:32px;font-size:10px}
+.duoscreen .counter{font-size:9px;padding:4px;gap:4px}
+.duoscreen .counter strong{font-size:16px}
+.duoscreen #watch{font-size:12px}
+.duoscreen #note{top:26%;max-width:75%;padding:5px 6px;white-space:normal}
+.duoscreen #note small{font-size:10px}
+.duoscreen #note strong{font-size:16px}
+.duoscreen #task{font-size:14px;top:62%}
+.duoscreen .panel{width:84%}
+.duoscreen #break .full{display:none}
+@media(max-height:430px){
+ #room #splitplay{height:36px;font-size:16px;margin:0}
+ #joinform{margin:9px 0}
+}

@@ -79,7 +79,7 @@ function project(c,x,y,z){
    return {x:c.ox+(x*c.rx+z*c.rz)*c.focal/d,y:c.oy-(x*c.ux+y*c.uy+z*c.uz)*c.focal/d,d};
 }
 function createGpu(gl){
- const vs='attribute vec3 a;attribute vec4 rgb;uniform vec3 eye,rt,up,fwd;uniform vec2 focus;varying vec3 v;void main(){vec3 p=a-eye;float z=dot(p,fwd);gl_Position=vec4(dot(p,rt)*focus.x,dot(p,up)*focus.y,z*1.00032-0.16,z);float haze=clamp((z-19.)/164.,0.,.91);v=mix(rgb.rgb,vec3(.98,.81,.61),haze);}';
+ const vs='attribute vec3 a;attribute vec4 rgb;uniform vec3 eye,rt,up,fwd;uniform vec3 mist;uniform vec2 focus;varying vec3 v;void main(){vec3 p=a-eye;float z=dot(p,fwd);gl_Position=vec4(dot(p,rt)*focus.x,dot(p,up)*focus.y,z*1.00032-0.16,z);float haze=clamp((z-19.)/164.,0.,.91);v=mix(rgb.rgb,mist,haze);}';
  const fs='precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}';
  const program=gl.createProgram();
  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -88,7 +88,7 @@ function createGpu(gl){
  }
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);const U={};
- for(const n of ['eye','rt','up','fwd','focus'])U[n]=gl.getUniformLocation(program,n);
+ for(const n of ['eye','rt','up','fwd','focus','mist'])U[n]=gl.getUniformLocation(program,n);
  const pos=gl.getAttribLocation(program,'a'),col=gl.getAttribLocation(program,'rgb');
  gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(col);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  gl.clearColor(0,0,0,0);
@@ -103,6 +103,7 @@ function createGpu(gl){
   gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3f(U.eye,c.x,c.y,c.z);gl.uniform3f(U.rt,c.rx,0,c.rz);gl.uniform3f(U.up,c.ux,c.uy,c.uz);gl.uniform3f(U.fwd,c.fx,c.fy,c.fz);
+  const fog=c.fog||0xfacf9c;gl.uniform3f(U.mist,(fog>>16)/255,((fog>>8)&255)/255,(fog&255)/255);
   gl.uniform2f(U.focus,c.focal/c.ox,c.focal/c.oy);
   drawMesh(world,fixed,world!==loaded);loaded=world;drawMesh(actors,moving,true);
  }
@@ -150,6 +151,7 @@ class Scanline{
    for(let j=2;j<pts.length;j++)this.triangle(...pts[0],...pts[j-1],...pts[j],col)
  }
  draw(c,m){
+  const mist=pack(c.fog||0xfacf9c)&0xffffff;
   const data=m.data,words=m.words,h=this.h*.5,w=this.w*.5,f=c.focal*this.h/c.h;
   const rx=c.rx*f,rz=c.rz*f,ux=-c.ux*f,uy=-c.uy*f,uz=-c.uz*f,fx=c.fx,fy=c.fy,fz=c.fz;
   for(let i=0;i<m.count;i+=12){
@@ -164,7 +166,7 @@ class Scanline{
     if((y0>h*z0&&y1>h*z1&&y2>h*z2)||(y0<-h*z0&&y1<-h*z1&&y2<-h*z2))continue;
     let col=words[i+3];
     const haze=clamp(((z0+z1+z2)/3-19)/164,0,.91);
-    if(haze>0)col=0xff000000|mix(col&0xffffff,0x9ccffa,haze);
+    if(haze>0)col=0xff000000|mix(col&0xffffff,mist,haze);
     if(z0<.08||z1<.08||z2<.08){this.clip([[x0,y0,z0],[x1,y1,z1],[x2,y2,z2]],col);continue}
     const a0=1/z0,a1=1/z1,a2=1/z2;
     this.triangle(w+x0*a0,h+y0*a0,a0,w+x1*a1,h+y1*a1,a1,w+x2*a2,h+y2*a2,a2,col);
@@ -189,5 +191,5 @@ class Surface{
  }
  send(c,w,d){if(this.gpu)this.gpu(c,w,d);else this.cpu.render(c,w,d)}
 }
-Object.assign(D,{Mesh,tone,mix,Surface,setCamera,project});
+Object.assign(D,{Mesh,tone,mix,Surface,Scanline,setCamera,project});
 })(globalThis.Drop);

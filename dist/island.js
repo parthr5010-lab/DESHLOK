@@ -7,10 +7,16 @@ const angle=v=>Math.atan2(sin(v),cos(v));
 function rng(seed) {return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 const dist=(a,b)=>len(a.x-b.x,a.z-b.z);
 function boxRange(o,x,z){return len(Math.max(Math.abs(x-o.x)-o.w/2,0),Math.max(Math.abs(z-o.z)-o.d/2,0))}
+const maps=[
+ {name:'Copper Bay',hint:'Coastal village',sub:'Open roads and short flanks',color:'#ffb739',sky:['#2686c4','#54bbdd','#b5e4e5','#ffe3ad'],fog:0xfacF9c},
+ {name:'Frost Ridge',hint:'Snow forest',sub:'Pine cover and long sight lines',color:'#87dcff',sky:['#38519c','#779ccf','#e5f8ff','#f2edff'],fog:0xc5e4ff},
+ {name:'Red Mesa',hint:'Desert canyon',sub:'Tight alleys and stone cover',color:'#ff8b58',sky:['#4f5c91','#d37b5e','#ffab61','#ffdeb1'],fog:0xffb685}
+];
 class Island{
- constructor(){
+ constructor(id=0,squad=false){
+   this.id=id;this.info=maps[id];
    this.blocks=[];this.buildings=[];this.props=[];this.pickups=[];
-   const rand=rng(714), b=this.block.bind(this),deco=this.prop.bind(this);
+   const rand=rng(714+id*571), b=this.block.bind(this),deco=this.prop.bind(this);
    const house=(x,z,w,d,c,roof=0)=>{
      const h=3.55;
      this.buildings.push({x,z,w,d,c,roof,h});
@@ -24,11 +30,17 @@ class Island{
      }
      deco('house',x,z,w,d,h,c,roof);
    };
+   if(!id){
    house(-13,-43,10,9,0,1);house(-27,-40,9,8,1,0);house(21,-35,11,9,2,1);
    house(-39,-9,11,8,2,0);house(-50,-7,7.8,7.8,0,1);house(-41,9,10,10,1,1);
    house(39,-9,9,9,1,1);house(54,-7,10,10,2,0);house(52,7,8,8,0,1);
    house(-13,33,11,8,1,1);house(12,37,11,10,0,0);house(25,35,8,7,2,1);house(-24,51,8,7,2,1);
    house(-10,3,9,7,0,0);house(-9,16,8,8,2,1);
+   }else{
+    const clusters=id===1?[[-17,-48],[-32,-34],[23,-26],[14,-42],[-40,-9],[40,4],[-47,28],[-24,17],[19,22],[-15,46],[17,54],[42,34],[-13,-5]]:
+      [[-12,-29],[12,-26],[-26,-28],[24,-28],[-13,-13],[13,-11],[-25,-10],[27,-10],[-41,11],[40,11],[-26,30],[-13,29],[12,33],[27,34],[-39,-26],[39,-30],[4,54]];
+    for(const [x,z] of clusters)house(x,z,id===1?10:9,id===1?8:10,Math.floor(rand()*3),id===1?1:0);
+   }
    b('lighthouse',-17,66,6,6,14,0);
    b('mast',10,10,5.4,5.4,4,0);
    b('mast',-55,29,4,4,3.6,1);
@@ -44,7 +56,28 @@ class Island{
    for(const [x,z] of [[-11,-60],[16,-57],[-33,-53],[33,-41],[4.9,-28],[-16,-33],[-21,4],[27,4],[-45,25],[42,42],[8,29],[5,60],[-32,55],[-44,-21],[-12,24],[50,-22],[-5,-38],[-39,19]]){
     b('palm',x,z,.62,.62,6.5+rand()*3,Math.floor(rand()*10));
    }
-   for(let i=0;i<160;i++){
+   if(id){
+     // Preserve the new settlement first, then lay cover only in clear lanes.
+     const obstacles=this.blocks.filter(o=>o.kind!=='wall');
+     this.blocks=this.blocks.filter(o=>o.kind==='wall');this.props=this.props.filter(o=>o.kind==='house'||o.kind==='wall');
+     const safe=(x,z,w,d)=>len(x,z)<82&&!this.blocks.concat(this.buildings).some(b=>Math.abs(x-b.x)<(w+b.w)/2+1.28&&Math.abs(z-b.z)<(d+b.d)/2+1.35);
+     for(const [x,z,kind] of (id===1?[[0,28,'mast'],[-50,6,'mast'],[-12,68,'lighthouse']]:[[0,14,'mast'],[-46,32,'mast'],[37,47,'lighthouse']])){
+       b(kind,x,z,5,5,kind==='mast'?4:14,0)
+     }
+     for(const item of obstacles){
+       if(['lighthouse','mast','palm'].includes(item.kind))continue;
+       const x=(id===1?-item.x:item.z),z=id===1?item.z+5:item.x;
+       if(Math.abs(x)<2.3+item.w/2||!safe(x,z,item.w,item.d))continue;
+       b(item.kind,x,z,item.w,item.d,item.h,item.c);
+     }
+     for(let i=0;i<(id===1?192:99);i++){
+      const x=rand()*152-76,z=rand()*158-79;
+      if(Math.abs(x)<4||Math.abs(z)<3||!safe(x,z,1.6,1.6))continue;
+      if(id===1||i%3===0)b('palm',x,z,.76,.76,5+rand()*5.6,i);
+      else b('rock',x,z,3,2.35,1.7+rand()*2.3,i);
+     }
+   }
+   for(let i=0;i<(id?50:160);i++){
     const a=rand()*TAU,r=18+65*Math.sqrt(rand()),x=r*sin(a),z=r*cos(a);
     if(Math.abs(x)<6||Math.abs(z)<4||Math.abs(x+20)<3||!this.open(x,z,4.3))continue;
     if(i%3===0)b('palm',x,z,.65,.65,5.2+rand()*4.3,i);
@@ -56,14 +89,32 @@ class Island{
      if(this.open(x,z,1.5))b('palm',x,z,.62,.62,6+rand()*4,i+30);
    }
    this.places=[['RELAY',7,6],['HARBOR',-49,-16],['LIGHTHOUSE',-17,63],['DEPOT',43,21],['OUTPOST',-17,-38]];
-   const add=(x,z,k)=>this.pickups.push({x,z,k,live:true});
+   if(id===1)this.places=[['RIDGE',1,25],['CAMP',-40,-9],['BEACON',-12,65],['CABINS',34,30],['MILL',-18,-43]];
+   if(id===2)this.places=[['BAZAAR',16,-21],['CANYON',-43,9],['SPIRE',37,47],['RUINS',-15,29],['GATE',0,-55]];
+   const add=(x,z,k)=>{const point=this.near(x,z,.84,false);this.pickups.push({...point,k,live:true})};
    add(0,-59,'vest');add(-2,-49,'ammo');add(2,-39,'med');add(0,4,'crate');add(-34,27,'crate');add(38,-33,'crate');
-   for(const h of this.buildings)add(h.x,h.z,['med','vest','rifle','ammo'][Math.floor(rand()*4)]);
+   add(1,-51,'band');add(-1,-44,'boost');add(1,-30,'gun3');add(-2,-22,'gun4');
+   const loot=['med','vest','gun2','ammo','band','boost','gun3','gun4','gun5','gun1','gun0','band'];
+   this.buildings.forEach((h,i)=>add(h.x,h.z,loot[(i+id*2)%loot.length]));
    for(let i=0;i<44;i++){
      const a=rand()*TAU,r=Math.sqrt(rand())*72,x=r*sin(a),z=r*cos(a);
-     if(this.open(x,z,1)&&this.pickups.every(o=>len(o.x-x,o.z-z)>5))add(x,z,['vest','ammo','med','rifle'][i%4]);
+     if(this.open(x,z,1)&&this.pickups.every(o=>len(o.x-x,o.z-z)>5))add(x,z,loot[i%loot.length]);
    }
    this.spawn=[[0,-68],[.9,-34],[-24,-55],[32,-55],[-40,-21],[47,-20],[-66,1],[67,0],[-22,8],[29,25],[5,16],[-51,41],[45,46],[-12,45],[12,65],[-4,74]].map(([x,z])=>({x,z}));
+   // The first four slots are occupied by humans when a full party joins.
+   if(squad)this.spawn=[[0,-68],[-5,-64],[5,-64],[2.4,-61],[-62,-8],[-54,-9],[-65,0],[-57,5],[61,-3],[50,-5],[59,4],[64,1],[1,68],[-6,67],[6,62],[0,59]].map(([x,z])=>({x,z}));
+   else [this.spawn[1],this.spawn[11]]=[this.spawn[11],this.spawn[1]];
+   this.spawn=this.spawn.map(p=>this.near(p.x,p.z,1.22));
+   this.pickups=this.pickups.filter(p=>this.spawn.slice(0,4).every(q=>dist(p,q)>1.9));
+ }
+ near(x,z,margin,avoidHouse=true){
+   for(let i=0;i<4000;i++){
+     const a=2.399963*i,r=.41*Math.sqrt(i),u=x+r*cos(a),v=z+r*sin(a);
+     if(len(u,v)>81||!this.open(u,v,margin))continue;
+     if(avoidHouse&&this.buildings.some(h=>boxRange(h,u,v)<margin))continue;
+     return {x:u,z:v}
+   }
+   return {x:0,z:-65}
  }
  block(kind,x,z,w,d,h,c){
    const box={kind,x,z,w,d,h,c,l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2};
@@ -112,5 +163,5 @@ class Island{
   return amt;
  }
 }
-Object.assign(D,{Island,PI,TAU,sin,cos,atan,clamp,len,angle,rng,dist,boxRange});
+Object.assign(D,{Island,maps,PI,TAU,sin,cos,atan,clamp,len,angle,rng,dist,boxRange});
 })(globalThis.Drop={});

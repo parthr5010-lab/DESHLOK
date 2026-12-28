@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#081d29">
-<meta name="description" content="Drop into Copper Bay for a fast solo 3D battle royale. Grab supplies, beat 15 bots and stay inside the circle.">
-<title>Dropline · Copper Bay</title>
+<meta name="description" content="Drop into three 3D battlegrounds. Play solo, lead a squad or create a room for up to four friends.">
+<title>Dropline · Battle Royale</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -31,20 +31,30 @@
 <symbol id="med" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="armor" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 6-8 11-8-5-8-11V5z"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="m12 2 8 18-8-4-8 4z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2zM16 4q6 3 0 6m2 4q4 1 4 6h-3"/></symbol>
+<symbol id="bandage" viewBox="0 0 24 24"><rect x="8" y="1" width="8" height="22" rx="4" transform="rotate(45 12 12)"/><path d="m6 12 6 6m0-12 6 6M12 12h.1"/></symbol>
+<symbol id="energy" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z" fill="currentColor"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4"/></symbol>
+<symbol id="copyicon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></symbol>
 </defs>
 </svg>
 <main id="lobby">
  <div id="tools">
+  <button id="guide" class="icon" aria-label="How to play" title="How to play"><svg><use href="#pad"/></svg></button>
   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
  </div>
  <section class="hero">
   <div class="kicker"><i></i><svg><use href="#chute"/></svg><i></i> Battle Royale</div>
   <h1 aria-label="Dropline">DROP<span>LINE</span></h1>
-  <div class="mode"><svg><use href="#pin"/></svg>Copper Bay<b></b><svg><use href="#man"/></svg>Solo <em>·</em> 15 bots</div>
+  <div class="options">
+   <button id="level" aria-label="Choose map"><small>Map</small><span id="levelname">Copper Bay</span><svg><use href="#edit"/></svg></button>
+   <button id="team" aria-label="Choose mode"><small>Mode</small><span id="teamname">Solo</span><svg><use href="#edit"/></svg></button>
+   <button id="arm" aria-label="Choose weapon"><small>Weapon</small><span id="armname">Ranger AR</span><svg><use href="#edit"/></svg></button>
+  </div>
   <div class="actions">
    <button id="play" class="primary"><svg><use href="#chute"/></svg>Play</button>
-   <button id="guide" class="secondary"><svg><use href="#pad"/></svg>How to play</button>
+   <button id="friends" class="secondary"><svg><use href="#group"/></svg>Multiplayer</button>
   </div>
  </section>
  <div class="record"><svg><use href="#cup"/></svg>Wins <strong id="wins">0</strong><b></b><svg><use href="#scope"/></svg>Best kills <strong id="best">0</strong></div>
@@ -54,7 +64,7 @@
  <div id="look"></div>
  <div id="hud">
   <div class="counter"><div><strong id="left">16</strong> Alive</div><div><strong id="kills">0</strong> Kills</div></div>
-  <div id="feed"></div>
+  <div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
   <button id="map" aria-label="Toggle island map"><canvas width="512" height="512"></canvas></button>
   <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
@@ -63,14 +73,19 @@
   <div id="landing"><span id="alt"></span><button id="land" class="secondary">Land now</button></div>
   <div id="stick" class="touch"><div id="nub"></div></div>
   <div id="ground" hidden>
+   <div id="aidbar">
+    <button id="heal" class="circle supplies" title="Medkit (E)" aria-label="Use medkit"><svg><use href="#med"/></svg><span id="meds">2</span></button>
+    <button id="bandbtn" class="circle supplies" title="Bandage (B)" aria-label="Use bandage"><svg><use href="#bandage"/></svg><span id="bands">5</span></button>
+    <button id="boostbtn" class="circle supplies" title="Energy (V)" aria-label="Drink energy"><svg><use href="#energy"/></svg><span id="boosts">2</span></button>
+   </div>
    <div id="life">
-    <button id="heal" class="circle" title="Medkit (E)" aria-label="Use medkit"><svg><use href="#med"/></svg><span id="meds">2</span></button>
+
     <div class="meters">
      <div><svg><use href="#armor"/></svg><div class="track"><i id="armorbar"></i></div><span id="vest">0</span></div>
      <div><svg><use href="#med"/></svg><div class="track"><i id="hpbar"></i></div><span id="hp">100</span></div>
     </div>
    </div>
-   <div id="loadout">
+   <div id="heldgun"></div><div id="loadout">
     <button id="swapgun" aria-label="Switch weapon" title="Switch weapon (1)"><svg><use href="#swap"/></svg><span id="weapon"></span></button>
     <button id="reloadgun" aria-label="Reload" title="Reload (R)"><strong id="mag"></strong><span id="reserve"></span><svg><use href="#reload"/></svg></button>
    </div>
@@ -82,30 +97,56 @@
  </div>
 </section>
 <aside id="shade" hidden>
+ <section class="panel" id="setup" hidden>
+  <button id="exitsetup" class="icon" aria-label="Close setup"><svg><use href="#close"/></svg></button>
+  <nav class="tabs"><button data-tab="0">Map</button><button data-tab="1">Mode</button><button data-tab="2">Weapon</button></nav>
+  <div id="choices"></div><button id="equip" class="primary">Done</button>
+ </section>
+ <section class="panel" id="room" hidden>
+  <button id="exitroom" class="icon" aria-label="Close multiplayer"><svg><use href="#close"/></svg></button>
+  <h2>Multiplayer</h2>
+  <div id="roomhome">
+   <p>Play with 2–4 people. Bots fill the remaining slots.</p>
+   <button id="configroom" class="roomconfig"><span></span><svg><use href="#edit"/></svg></button>
+   <button id="create" class="primary">Create room</button>
+   <form id="joinform"><input id="code" type="text" inputmode="text" placeholder="Room code" maxlength="9" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="join" type="submit" class="secondary">Join</button></form>
+   <button id="splitplay" class="secondary"><svg><use href="#pad"/></svg>2 players · Split screen</button>
+   <p class="tip">Online rooms use PeerJS. Keep the host screen open. Share the game file and code only with friends you trust. A direct connection can reveal your IP address to other players.</p>
+  </div>
+  <div id="waiting" hidden>
+   <button id="copy" aria-label="Copy room code"><span></span><svg><use href="#copyicon"/></svg></button>
+   <div id="roommap"></div><div id="players"></div>
+   <button class="primary" id="launch" disabled>Start match</button>
+   <button class="secondary" id="cancelroom">Leave room</button>
+  </div>
+  <p id="connection" role="status"></p>
+ </section>
  <section id="help" class="panel" hidden>
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
-  <p>Outlast 15 bots. Stay inside the blue circle and walk over supplies to pick them up.</p>
+  <p>Stay inside the blue circle. Walk over supplies to collect them. In Squad, follow your blue teammates and be the last team alive.</p>
   <dl class="touch">
    <dt>Left stick</dt><dd>Steer or move. Push farther to sprint.</dd>
    <dt>Swipe</dt><dd>Look around and aim.</dd>
    <dt><svg><use href="#bullet"/></svg> Fire</dt><dd>Hold to shoot. Drag to aim as you fire.</dd>
    <dt><svg><use href="#scope"/></svg> Scope</dt><dd>Toggle zoom.</dd>
    <dt><svg><use href="#swap"/></svg> Weapon</dt><dd>Tap the name to switch. Tap ammo to reload.</dd>
-   <dt><svg><use href="#med"/></svg> Medkit</dt><dd>Heal up to 65 health.</dd>
+   <dt><svg><use href="#med"/></svg> Medkit</dt><dd>Restore full health in 3.6s.</dd>
+   <dt><svg><use href="#bandage"/></svg> Bandage</dt><dd>Heal 18 HP, up to 75.</dd>
+   <dt><svg><use href="#energy"/></svg> Energy</dt><dd>Regenerate health and run faster for 12s.</dd>
   </dl>
   <dl class="desktop">
    <dt>WASD · Shift</dt><dd>Move or sprint</dd><dt>Space</dt><dd>Jump</dd>
    <dt>Drag</dt><dd>Turn while firing or drag with right click to aim.</dd>
    <dt>Left click · F</dt><dd>Hold to fire</dd><dt>Right click · Q</dt><dd>Toggle scope</dd>
    <dt>R · 1</dt><dd>Reload or switch weapons</dd>
-   <dt>E · M</dt><dd>Use medkit or expand map</dd><dt>P · Esc</dt><dd>Pause or resume</dd>
+   <dt>E · B · V</dt><dd>Medkit, bandage or energy drink</dd><dt>M</dt><dd>Expand map</dd><dt>P · Esc</dt><dd>Pause or resume</dd>
   </dl>
   <p class="tip">Red smoke marks rare supplies. Red dots on the map show nearby gunfire.</p>
   <button id="gotit" class="primary">Got it</button>
  </section>
  <section id="break" class="panel" hidden>
-  <div class="sub">Copper Bay</div><h2>Paused</h2>
+  <div class="sub" id="pausemap">Copper Bay</div><h2 id="pausedtitle">Paused</h2><p id="onlinewarn" hidden>Online play continues while this menu is open.</p>
   <div class="row">
    <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
    <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -122,5 +163,5 @@
  </section>
 </aside>
 <div id="flash" role="status" hidden></div>
-<script src="island.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="game.js"></script>
+<script src="island.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="vendor/peer.js"></script><script src="network.js"></script><script src="setup.js"></script><script src="game.js"></script>
 </body></html>

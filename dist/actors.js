@@ -1,7 +1,7 @@
 (function(D){
 'use strict';
 const {TAU,PI,sin,cos,dist,clamp,tone,mix,len,Mesh}=D;
-const paints=[0xf68117,0xe04830,0xe86735,0xc83426,0xfe4945,0xe44b24];
+const paints=[0xdc7124,0xe04830,0xe86735,0xc83426,0xfe4945,0xe44b24];
 const lootColor={ammo:0xf6b333,vest:0x49e6f9,crate:0xfd6436,band:0xffebbe,boost:0xff902e,med:0x73ee81,pack:0x68f5ab,case:0xffbc3f,rifle:0xcf8dff};
 D.weapons.forEach((w,i)=>lootColor['gun'+i]=parseInt(w.color.slice(1),16));
 function parachute(m,accent){
@@ -19,13 +19,20 @@ function parachute(m,accent){
    const tint=.8+k*.065+.1*cos(a-.5)+(j%2===0?.14:0);
    m.quad(sail(j,k),sail(j+1,k),sail(j+1,k+1),sail(j,k+1),tone(color,tint));
   }
-  if(j%4===0)m.beam([cos(a)*.23,1.31,0],sail(j,0),.024,0xe8d6aa);
+  if(j%4===0){
+   const harness=[cos(a)*.27,1.31,0],split=[cos(a)*1.29,2.47,sin(a)*.74];
+   m.beam(harness,split,.023,0xcdbea6);
+   for(const k of [-1,1])m.beam(split,sail(j+k,0),.014,0xd1c4ac);
+   for(let k=0;k<5;k++)m.beam(sail(j,k),sail(j,k+1),.018,0x363a36);
+  }
+  const low=k=>sail(k,0).map((v,i)=>i===1?v-.051:v);
+  m.quad(sail(j,0),sail(j+1,0),low(j+1),low(j),0x232f35);
  }
 }
 function aircraft(m,g){
  const f=g.flight,now=g.skyTime;
  m.set(f.x,f.y,f.z,f.yaw);
- const steel=0x617686,stripe=0xf88124,paint=0x30465a;
+ const steel=0x637784,stripe=0xdb6b22,paint=0x2a3945;
  // Circular body cross sections, tapered nose, and upward-swept rear ramp.
  const rings=[[-18,.7,2.5],[-15,1.16,2.1],[-8,2.41,.32],[-4,2.75,0],[8,2.75,0],[12,2.34,.08],[14,1.55,-.16],[15,.7,-.38],[15.24,.04,-.33]];
  for(let k=1;k<rings.length;k++){
@@ -43,7 +50,18 @@ function aircraft(m,g){
     const lift=p=>[p[0],p[1]-.57,p[2]];m.mat=3;
     m.quad(a,b,c,d,col);m.quad(lift(a),lift(b),lift(c),lift(d),tone(col,.64));
     m.quad(c,d,lift(d),lift(c),paint);m.quad(b,c,lift(c),lift(b),stripe);
-    m.beam([a[0],a[1]+.04,a[2]],b,.25,0xafc2c9,.19);m.mat=0;
+    m.beam([a[0],a[1]+.04,a[2]],b,.22,0xafc2c9,.14);m.mat=0;
+    const surface=(u,v)=>[q*(x+(w-x)*u),y+.38*u+.033,z-t*u-v*l*(1-.59*u)];
+    m.beam(surface(.065,.767),surface(.975,.767),.088,0x263943,.051);
+    for(let i=1;i<(w>12?10:5);i++){
+     const u=i/(w>12?10:5);
+     m.beam(surface(u,.018),surface(u,.987),.042,0x465867,.04);
+     if(w>12)m.beam(surface(u,.79),surface(u,1.07),.099,0x324452,.075);
+    }
+    if(w>12){
+     m.beam(surface(.18,.24),surface(.75,.24),.08,0x94a6ad,.052);
+     for(const u of [.27,.572])m.beam(surface(u,.47),surface(u,.73),.74,0x475a66,.071);
+    }
    };
    wing(1,21,6.55,1.77,8.26,4.36,0x738b9b);
    wing(.1,8.3,-12.84,2.76,4.7,3.2,0x879eac);
@@ -58,7 +76,9 @@ function aircraft(m,g){
      const p=(a,L,r)=>[x+r*cos(a),.44+r*sin(a),z+L],a=j*TAU/16,b=(j+1)*TAU/16;
      m.quad(p(a,-5.5,.68),p(b,-5.5,.68),p(b,-.42,1.21),p(a,-.42,1.21),tone(paint,.86+.31*sin(a)));
      m.quad(p(a,-.42,1.21),p(b,-.42,1.21),p(b,0,1.15),p(a,0,1.15),stripe);
-     m.tri(p(a,-5.5,.68),p(b,-5.5,.68),[x,.44,z-5.49],0x101a28);
+     m.quad(p(a,-5.5,.68),p(b,-5.5,.68),p(b,-5.64,.48),p(a,-5.64,.48),tone(0x9da5aa,.78+.31*sin(a)));
+     m.tri(p(a,-5.64,.48),p(b,-5.64,.48),[x,.44,z-5.52],0x101a28);
+     m.quad(p(a,-3.74,.88),p(b,-3.74,.88),p(b,-3.48,.916),p(a,-3.48,.916),tone(0x7d878c,.7+.31*sin(a)));
     }
     m.mat=4;m.beam([x,.44,z-.3],[x,.44,z+1.04],.76,0x9ca4ad);
     m.mat=0;for(let j=0;j<5;j++){
@@ -70,42 +90,73 @@ function aircraft(m,g){
    m.mat=3;
    m.quad([q*.35,1,-8],[q*.23,8.6,-15.4],[q*.23,8.61,-18.4],[q*.35,1.9,-16.5],paint);
    m.quad([q*.35,5,-12.1],[q*.32,7.7,-14.65],[q*.32,7.7,-18.2],[q*.35,5,-17.55],stripe);m.mat=0;
-   m.beam([q*21,1.94,-.68],[q*21.72,1.52,-21],.078,0xbcd6de,.052);
+   for(const k of [0,1])m.beam([q*.39,5.66+k*.68,-14.18-k*.6],[q*.39,5.66+k*.68,-17.8],.24,0xf1deba,.083);
+   m.beam([q*1.13,2.554,-4],[q*1.13,2.554,8],.052,0x2a3b44,.06);
+   for(const z of [-3,0,3,6])m.beam([q*.06,2.787,z],[q*1.11,2.555,z],.069,0x47555f,.04);
  }
  m.mat=5;m.box(0,8.66,-17,.35,.14,.31,0xff3425);m.mat=0;
  m.set();
 }
-function diver(m,a,accent){
+function diver(m,a,accent,close){
  m.set(a.x,a.y+1,a.z,a.yaw);
- m.box(0,0,.03,.55,.36,.85,0x1f3146);
- m.taper(0,-.085,.59,.228,.21,.36,0x243348,14);
- m.box(0,.193,.62,.12,.036,.4,accent);
- m.box(0,.23,.05,.45,.22,.62,0x735035);
+ const sleeve=(v,w,r,R,col)=>close?m.sleeve(v,w,r,R,col,10):m.beam(v,w,r+R,col);
+ sleeve([0,0,-.36],[0,0,.30],.213,.287,0x223545);
+ m.taper(0,-.13,.55,.173,.211,.244,0x162635,14);
+ m.taper(0,.099,.55,.219,.158,.094,0x30434d,14);
+ m.taper(0,.19,.55,.16,.053,.036,0x43535c,14);
+ m.box(0,.22,.55,.061,.016,.28,accent);
+ m.taper(0,.187,0,.26,.241,.146,0x3c3c32,12,1.31);
+ m.taper(0,.33,0,.237,.183,.062,0x765d41,12,1.37);
+ m.box(0,.395,.02,.288,.029,.39,0x907452);
  for(const q of [-1,1]){
-   m.beam([.26*q,.01,.29],[.59*q,.07,.09],.18,accent,.16);
-   m.beam([.59*q,.07,.09],[.82*q,.24,.43],.13,0x314353);
-   m.beam([q*.11,0,-.31],[q*.29,-.04,-.78],.2,0x293745);
-   m.beam([q*.29,-.04,-.78],[q*.41,.29,-1.13],.17,0x202831);
-   m.box(.41*q,.31,-1.14,.18,.18,.3,0x101b23);
-   m.beam([q*.17,.34,-.25],[q*.17,.34,.28],.051,0xd39845);
+   const elbow=[.6*q,.1,.12],knee=[q*.267,-.064,-.794],ankle=[q*.393,.273,-1.15];
+   sleeve([.223*q,.01,.28],elbow,.12,.084,0x24384b);
+   sleeve([.234*q,.012,.27],[.38*q,.056,.22],.124,.117,accent);
+   sleeve(elbow,[.82*q,.24,.43],.084,.059,0x435464);
+   sleeve([.786*q,.22,.41],[.86*q,.267,.489],.077,.052,0x19252f);
+   sleeve([q*.116,0,-.27],knee,.137,.096,0x2c3a47);
+   sleeve(knee,ankle,.1,.071,0x26313d);
+   sleeve(ankle,[ankle[0],.183,-1.283],.096,.081,0x141e27);
+   m.beam([q*.129,.408,-.236],[q*.129,.408,.252],.042,0x342b21,.019);
+   if(close){
+    m.beam([q*.129,.426,.012],[q*.129,.426,.089],.054,0x9e9f8a,.021);
+    m.beam([q*.172,.313,.261],[q*.27,.028,.355],.057,0x8b7355);
+    m.beam([q*.18,.276,-.217],[q*.198,.042,-.447],.055,0x8b7355);
+   }
  }
 }
 function person(m,a,game,cam){
  const mine=a===game.view,ally=a.team===game.me.team,far=dist(a,cam)>24;
  const accent=mine?paints[0]:ally?0x49e6ff:paints[1+a.i%5],cloth=mine?0x24364c:ally?0x194e68:0x60423c,boot=0x202833,armor=0x32475a,web=0xb88a56;
- if(a.air===2)return diver(m,a,accent);
+ if(a.air===2)return diver(m,a,accent,mine||!far);
  const walk=sin(a.stride)*a.move,jump=a.y>.09;
  const base=jump?.025:.037*Math.abs(walk),duck=a.duck||0;
  m.set(a.x,.048,a.z,0);
- m.oval(-.32,.012,-.16,.86,.32,game.map.id===1?0x7898b6:game.map.id===2?0x874e32:0x817249,8);
+ if(a.y<12){
+   const road=game.map.roads.some(o=>Math.abs((o.v?a.x:a.z)-o.at)<5);
+   const shadow=road?0x32383d:game.map.id===1?0x7898b6:game.map.id===2?0x874e32:0x454830;
+   m.oval(0,.01,0,.42,.31,tone(shadow,.82),12);
+   if(!far&&!a.air){
+    const q=(1-.3*duck)*(game.map.night?.54:1);
+    m.quad([-.23,.013,.09],[.18,.013,-.21],[-1.17*q,.013,-.9*q],[-1.54*q,.013,-.51*q],shadow);
+    m.oval(-1.22*q,.014,-.6*q,.46,.42,shadow,13);
+    m.oval(-1.63*q,.015,-.85*q,.22,.21,shadow,12);
+   }
+ }
  if(mine&&!cam.show)return;
  m.set(a.x,a.y+base,a.z,a.yaw);m.tint=a.hit>0&&!mine?.55:0;
  for(const s of [-1,1]){
    const kick=jump?s*.17:walk*.345*s;
    const hip=[s*.123,.92-.53*duck,0],knee=[s*(.151+.06*duck),.508+Math.abs(kick)*.32-.085*duck,.064+kick*.52+duck*.316],
          ankle=[s*.161,.123+Math.max(0,-kick)*.54,kick-.02];
-   m.beam(hip,knee,.207,cloth,.204);
-   m.beam(knee,ankle,.158,boot,.163);
+   if(far){
+    m.beam(hip,knee,.207,cloth,.204);m.beam(knee,ankle,.158,boot,.163);
+   }else{
+    m.sleeve(hip,knee,.133,.104,cloth,10);
+    m.sleeve(knee,ankle,.108,.072,0x2b3941,10);
+    m.sleeve(knee,knee.map((x,i)=>.78*x+.22*ankle[i]),.111,.104,boot);
+    m.taper(ankle[0],ankle[1]-.071,ankle[2],.105,.097,.16,boot,10,1.24);
+   }
    if(!far){
     m.box(...[ankle[0],ankle[1]-.049,ankle[2]+.056],.181,.147,.31,0x252d38);
     m.box(knee[0],knee[1],knee[2]+.099,.177,.163,.067,0x626968);
@@ -118,15 +169,23 @@ function person(m,a,game,cam){
  m.taper(0,.987,0,.305,.3,.108,0x202936,8,.68);
  m.taper(0,1.446,0,.241,.224,.144,0x16606a,8,.92);
  m.taper(0,1.531,0,.187,.219,.202,0x17232e,8,.97);
- m.taper(0,1.65,0,.232,.222,.164,cloth,10,1.1,.314);
- m.taper(0,1.811,0,.223,.158,.074,armor,10,1.1,.314);
+ if(far)m.taper(0,1.65,0,.236,.176,.223,armor,8,1.1);
+ else{
+  const shell=[[1.636,.229],[1.698,.239],[1.77,.225],[1.822,.202],[1.861,.159],[1.887,.096],[1.896,.013]];
+  for(let i=1;i<shell.length;i++){
+   const [y,r]=shell[i-1],[t,k]=shell[i];
+   m.taper(0,y,0,r,k,t-y,tone(0x3b4a53,.74+.085*i),20,1.115);
+   const strip=(sign,h,R)=>[sign*Math.min(.035,R*.52),h,-1.13*Math.sqrt(R*R-Math.min(.035,R*.52)**2)];
+   m.quad(strip(-1,y,r),strip(1,y,r),strip(1,t,k),strip(-1,t,k),accent);
+  }
+  m.taper(0,1.624,0,.234,.238,.029,0x1a2228,20,1.135);
+ }
  m.box(0,1.675,.209,.35,.139,.121,0xff9624);
  m.box(0,1.755,.21,.413,.05,.135,0x182430);
  m.box(0,1.28,.19,.378,.206,.071,accent);
  if(!far){
-   m.box(0,1.887,0,.076,.013,.304,accent);
-   m.beam([0,1.891,-.139],[0,1.81,-.24],.035,accent,.076);
-   m.box(0,1.757,-.248,.074,.121,.023,accent);
+   m.box(0,1.893,0,.074,.012,.157,accent);
+   m.box(0,1.718,-.267,.08,.092,.018,0x22272e);
    m.box(0,1.68,-.252,.327,.066,.05,0x18202b);
    m.box(0,1.68,-.283,.146,.025,.022,0x8c9fa4);
    for(const s of [-1,1]){
@@ -136,12 +195,26 @@ function person(m,a,game,cam){
      m.box(s*.165,1.24,.21,.063,.292,.08,web);
      m.box(s*.22,1.05,-.136,.092,.162,.133,web);
    }
-   m.box(0,1.258,-.276,.375,.446,.229,0x26333c);
-   m.box(0,1.285,-.333,.356,.406,.17,0x765639);
-   m.box(0,1.255,-.388,.315,.316,.088,0x9e7749);
-   m.box(0,1.361,-.438,.316,.09,.029,0xba8a4e);
-   m.box(0,1.222,-.438,.23,.058,.024,0x352d28);
-   for(const s of [-1,1])m.box(s*.108,1.265,-.453,.036,.309,.02,0x49392b);
+   // Shaped canvas pack, level-dependent side pouches, webbing and buckles.
+   const width=.213+.021*(a.bag-1),bag=a.bag===3?0x475141:a.bag===2?0x62654d:0x745c40;
+   const pack=(y,r,R,h,t)=>m.taper(0,y,-.28,width*r,width*R,h,tone(bag,t),14,.71);
+   pack(1.015,.64,.93,.066,.62);pack(1.077,.93,1,.313,1);
+   pack(1.39,1,.92,.071,1.13);pack(1.46,.92,.62,.039,1.24);
+   m.box(0,1.242,-.399,.328,.269,.098,tone(bag,.76));
+   m.box(0,1.256,-.437,.305,.227,.043,tone(bag,1.17));
+   m.box(0,1.404,-.427,.322,.084,.059,tone(bag,1.29));
+   for(let k=0;k<4;k++)m.box(0,1.172+k*.049,-.462,.289,.024,.019,tone(bag,.75));
+   for(const s of [-1,1]){
+    m.box(s*.106,1.271,-.471,.029,.342,.022,0x3c372b);
+    for(const y of [1.146,1.369]){
+      m.box(s*.106,y,-.484,.048,.055,.014,0x222a2b);
+      m.box(s*.106,y,-.49,.028,.018,.011,0x91968b);
+    }
+    m.taper(s*width,1.092,-.26,.056,.066,.172+.038*a.bag,tone(bag,.84),9,1.42);
+    m.taper(s*width,1.253+.038*a.bag,-.26,.07,.06,.048,tone(bag,1.08),9,1.41);
+   }
+   m.box(0,1.393,-.459,.108,.043,.01,0xd2c5a4);
+   m.box(0,1.393,-.467,.085,.022,.01,0x343f46);
    m.box(.163,1.475,-.381,.044,.19,.035,0x13232e);
    m.box(.163,1.594,-.381,.012,.115,.019,0x262528);
    m.beam([-.15,1.49,-.076],[-.32,1.27,-.326],.103,0x187483,.049);
@@ -151,8 +224,17 @@ function person(m,a,game,cam){
  for(const s of [-1,1]){
    const shoulder=[s*.314,1.396,0],elbow=flying?[s*.51,1.44,.11]:[s*(s>0?.439:.35),1.161,s>0?-.038:.351],
       hand=flying?[s*.46,1.8,.14]:[s>0?.274:.235,1.319+lift*(s>0?.24:.73),s>0?.285:.706];
-   m.beam(shoulder,elbow,.161,cloth,.185);m.beam(elbow,hand,.132,0x374455,.127);
-   m.box(shoulder[0],1.407,.01,.167,.169,.245,accent);
+   if(far){
+    m.beam(shoulder,elbow,.161,cloth,.185);m.beam(elbow,hand,.132,0x374455,.127);
+    m.box(shoulder[0],1.407,.01,.167,.169,.245,accent);
+   }else{
+    m.sleeve(shoulder,elbow,.113,.083,cloth,11);
+    m.sleeve(elbow,hand,.088,.059,0x46545a,10);
+    m.sleeve(hand,hand.map((x,i)=>.7*x+.3*elbow[i]),.07,.083,0x1e252e);
+    m.taper(shoulder[0],1.335,.01,.111,.121,.088,accent,12,1.19);
+    m.taper(shoulder[0],1.422,.01,.122,.083,.049,tone(accent,1.12),12,1.19);
+    m.taper(shoulder[0],1.47,.01,.085,.038,.013,0x737b77,12,1.12);
+   }
    m.box(...hand,.124,.127,.121,boot);
    if(!far){m.box(s*.317,1.425,-.118,.102,.044,.015,0xffd7af);
     m.box(s*.401,1.458,.022,.015,.056,.125,0xfad8aa)}
@@ -170,9 +252,11 @@ function person(m,a,game,cam){
    else m.beam(rail(.29,.094),rail(.53,.094),.079,0x4a5d65,.061);
    m.box(.27,1.251+lift*.44,.469,gun===4?.186:.073,gun===1?.28:.18,gun===4?.218:.102,0x202630);
    if(mine&&!far){
-    m.beam([-.19,.91,-.449],[.21,1.56,-.465],.092,0x192732,.121);
-    m.beam([.21,1.56,-.465],[.21+(L-.76)*.52,1.56+(L-.76)*.75,-.468],.057,0x202630);
-    m.beam([-.13,1,-.456],[.068,1.31,-.47],.107,finish,.068);
+    m.beam([-.19,.91,-.515],[.21,1.56,-.528],.092,0x192732,.111);
+    m.sleeve([.177,1.49,-.526],[.21+(L-.76)*.52,1.56+(L-.76)*.75,-.534],.033,.024,0x23292d);
+    m.beam([.076,1.29,-.516],[.212,1.44,-.51],.075,0x393c35,.072);
+    m.beam([-.165,.94,-.517],[-.212,.96,-.517],.098,0x141d24,.099);
+    m.beam([-.13,1,-.528],[.068,1.31,-.532],.107,finish,.068);
    }
    if(a.fire>(a.human?D.weapons[gun].delay-.057:.073)){
     m.taper(.27,y+lift*L-.086,L+.04,.133,.017,.19,0xffc434,6);

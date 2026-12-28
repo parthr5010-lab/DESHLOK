@@ -10,7 +10,7 @@ const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp'
 const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates','bag','lens','scopes','pin','target','guide','leg'];
 function snapshot(g,index,events){
  const m=g.actors[index];
- return {t:'world',clock:round(g.clock),skyTime:round(g.skyTime),started:g.started,zone:g.zone,closing:g.closing,until:g.until,state:g.state,
+ return {t:'world',clock:round(g.clock),skyTime:round(g.skyTime),lighting:g.lighting,lightStart:round(g.lightStart),started:g.started,zone:g.zone,closing:g.closing,until:g.until,state:g.state,
   actors:g.actors.map(a=>shared.map(k=>round(a[k]))),kit:privateKeys.map(k=>m[k]),
   pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.extra).map(p=>[round(p.x),round(p.z),p.owner,p.k]),
   changes:g.map.pickups.flatMap((o,i)=>o.live&&o.changed?[[i,o.items]]:[]),
@@ -20,6 +20,8 @@ function restore(g,p){
  if(!Array.isArray(p.actors)||p.actors.length!==16||!Array.isArray(p.kit)||!Array.isArray(p.events)||!['live','landing','over'].includes(p.state))throw Error('Bad frame');
  const m=g.me,prev={air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
  for(const key of ['clock','skyTime','started','zone','closing','until','state','traces','floating'])g[key]=p[key];
+ if(p.lighting!==undefined)g.setLighting(p.lighting,p.lightStart);
+ else g.syncLight();
  g.left=0;
  g.actors.forEach((a,n)=>{
    const values=p.actors[n];
@@ -148,7 +150,8 @@ class Room{
    this.peers.push(h);this.roster();return h;
  }
  config(){
-  return {km:this.opts.km,night:!!this.opts.night,map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
+  const lighting=D.lightMode(this.opts.lighting,this.opts.night);
+  return {km:this.opts.km,lighting,night:lighting==='night',map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
  }
  roster(){
   const opts=this.config();
@@ -179,6 +182,7 @@ class Room{
   if((p.t==='roster'||p.t==='start')&&!this.started){
     const o=p.opts;
     if(!o||!Array.isArray(o.guns)||o.guns.length<2||o.guns.length>4||!o.guns.every(n=>slot(n)===n)||!Number.isInteger(p.id)||p.id<=0||p.id>=o.guns.length||slot(o.map,3)!==o.map)return this.fail('Room version mismatch.');
+    o.lighting=D.lightMode(o.lighting,o.night);
     this.id=p.id;
     if(p.t==='roster'){this.cb.status('Connected · Waiting for host');this.cb.roster(o,p.id)}
     else{this.started=true;this.cb.begin(o,p.id,p.seed>>>0)}

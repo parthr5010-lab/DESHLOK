@@ -7,8 +7,9 @@ const angle=v=>Math.atan2(sin(v),cos(v));
 function rng(seed) {return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 const dist=(a,b)=>len(a.x-b.x,a.z-b.z);
 function boxRange(o,x,z){return len(Math.max(Math.abs(x-o.x)-o.w/2,0),Math.max(Math.abs(z-o.z)-o.d/2,0))}
+const blendRGB=(a,b,t)=>t<=0?a:t>=1?b:(((a>>16)*(1-t)+(b>>16)*t)<<16)|((((a>>8)&255)*(1-t)+((b>>8)&255)*t)<<8)|((a&255)*(1-t)+(b&255)*t);
 const maps=[
- {name:'Copper Bay',hint:'Coastal village',sub:'Open roads and short flanks',color:'#ffb739',sky:['#2686c4','#54bbdd','#b5e4e5','#ffe3ad'],fog:0xfacF9c},
+ {name:'Copper Bay',hint:'Coastal village',sub:'Open roads and short flanks',color:'#ffb739',sky:['#285d91','#569bc8','#b5d6df','#f5e4c5'],fog:0xc7d4d5},
  {name:'Frost Ridge',hint:'Snow forest',sub:'Pine cover and long sight lines',color:'#87dcff',sky:['#38519c','#779ccf','#e5f8ff','#f2edff'],fog:0xc5e4ff},
  {name:'Red Mesa',hint:'Desert canyon',sub:'Tight alleys and stone cover',color:'#ff8b58',sky:['#4f5c91','#d37b5e','#ffab61','#ffdeb1'],fog:0xffb685}
 ];
@@ -148,5 +149,5 @@ class Island{
   return amt;
  }
 }
-Object.assign(D,{Island,maps,PI,TAU,sin,cos,atan,clamp,len,angle,rng,dist,boxRange});
+Object.assign(D,{Island,maps,blendRGB,PI,TAU,sin,cos,atan,clamp,len,angle,rng,dist,boxRange});
 })(globalThis.Drop={});

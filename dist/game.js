@@ -5,9 +5,22 @@ const O=D.overlay;
 const stage=$('stage'),{t}=D.locale;
 let sideways=false,inv,room=null,languageFrom='home';
 let match,renderer,world,mesh,mode='home',previous='home',w,h,mobile,stamp=0,acc=0,loopID=0,backup=0;
-const prefs={km:2,night:true,voice:true,wins:0,best:0,sound:true,map:0,squad:false,gun:0};
-try{Object.assign(prefs,JSON.parse(localStorage.getItem('dropline.1'))||{})}catch{}
-function save(){try{localStorage.setItem('dropline.1',JSON.stringify(prefs))}catch{}}
+const prefs={km:2,voice:true,wins:0,best:0,sound:true,map:0,squad:false,gun:0};
+// Some embedded browsers allow session storage but block local storage.
+const storeKey='dropline.1';
+for(const name of ['localStorage','sessionStorage']){
+ try{
+   const data=JSON.parse(window[name].getItem(storeKey));
+   if(data&&typeof data==='object'){Object.assign(prefs,data);break}
+ }catch{}
+}
+prefs.lighting=D.lightMode(prefs.lighting,prefs.night);
+function save(){
+ prefs.night=prefs.lighting==='night';
+ for(const name of ['localStorage','sessionStorage']){
+  try{window[name].setItem(storeKey,JSON.stringify(prefs));return}catch{}
+ }
+}
 function stats(){
  $('voice').setAttribute('aria-pressed',prefs.voice);
  $('voice').setAttribute('aria-label',t(prefs.voice?'Mute voice':'Enable voice'));
@@ -175,7 +188,7 @@ screen.orientation?.addEventListener?.('change',()=>requestAnimationFrame(resize
 resize();
 if(matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches)lockLandscape();
 let worldId=-1,returnTo='home',onlineResult=false;
-prefs.km=prefs.km===4?4:2;prefs.night=!!prefs.night;
+prefs.km=Number(prefs.km)===4?4:2;
 prefs.map=D.slot(prefs.map,3);prefs.gun=D.slot(prefs.gun);prefs.squad=!!prefs.squad;
 const setup=D.setup(prefs,save);
 inv=D.inventory(()=>match,action,()=>$('map').classList.remove('big'));
@@ -186,7 +199,7 @@ function show(m){
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
  for(const id of ['help','break','score','setup','room','languages'])$(id).hidden=m!==id;
  if(!running()){cancelAnimationFrame(loopID);clearInterval(backup);loopID=0}
- if(m==='play')$('map').classList.remove('big');
+ if(m==='play'){$('map').classList.remove('big');$('mapinfo').hidden=true}
  if(running()&&!loopID){
   stamp=performance.now();acc=0;
   loopID=requestAnimationFrame(loop);
@@ -197,11 +210,26 @@ function show(m){
 }
 function pauseLabels(){
  if(!match)return;
- $('pausemap').textContent=match.map.info.name+' · '+t(match.squad?'Squad':'Solo');
+ const guest=room&&!room.owner;
+ $('pausemap').textContent=match.map.info.name+' · '+match.map.km+' km · '+t(match.squad?'Squad':'Solo');
+ D.highlight($('liveLights'),match.lighting,!!guest);
+ $('timehelp').textContent=guest?t('The host controls the time of day.'):match.lighting==='auto'?t('Changes every 30 seconds'):'';
+ $('break').dataset.light=match.map.night?'night':'day';
  $('pausedtitle').textContent=t(room?'Match menu':'Paused');
  $('onlinewarn').hidden=!room;
  $('break').querySelector('.leave').textContent=t(room?.owner?'End room for all':'Leave match');
 }
+// Changing the clock never replaces the match, the inventory or a marked point.
+for(const button of all('#liveLights button'))button.onclick=()=>{
+ if(!match||mode!=='break'||room&&!room.owner)return;
+ const next=button.dataset.light;
+ if(next!==match.lighting){
+  match.setLighting(next);
+  prefs.lighting=next;save();setup.labels();
+  pauseLabels();draw(0);
+  if(room)room.transmit(match,[]);
+ }
+};
 function language(){
  languageFrom=mode;
  show('languages');
@@ -215,13 +243,13 @@ for(const b of all('#langopts button'))b.onclick=()=>{
  show(languageFrom);
  if(match)draw(0);
 };
-function start(opts={km:prefs.km,night:prefs.night,map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed=(Math.random()*4294967296)>>>0){
+function start(opts={km:prefs.km,lighting:prefs.lighting,map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed=(Math.random()*4294967296)>>>0){
  if(!room)expand();
  enable();
  if(!renderer){
   renderer=new D.Surface($('world'));mesh=new D.Mesh(15000);
   renderer.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();flash('Graphics paused')});
-  renderer.canvas.addEventListener('webglcontextrestored',()=>{renderer=new D.Surface($('world'));resize()});
+  renderer.canvas.addEventListener('webglcontextrestored',()=>{renderer=new D.Surface($('world'));worldId=null;resize()});
  }
  match=new D.Match(seed,mobile,{...opts,me});
  if(room)room.game=match;
@@ -230,7 +258,7 @@ function start(opts={km:prefs.km,night:prefs.night,map:prefs.map,squad:prefs.squ
  $('arena').setAttribute('aria-label',match.map.info.name);
  pauseLabels();
  $('land').hidden=false;
- resize();draw(0);show('play');radio(0);
+ show('play');resize();radio(0);
 }
 function finish(){
  const win=match.place===1,team=match.squad;
@@ -246,7 +274,7 @@ function finish(){
  if(room){const done=room;room=null;done.cb.lost=()=>{};setTimeout(()=>done.close(),650)}
  show('score');radio(win?10:11);
 }
-function pause(){if(mode==='play')show('break')}
+function pause(){if(mode==='play'){pauseLabels();show('break')}}
 function resume(){if(mode==='break'){if(mobile)expand();enable();show('play')}}
 function help(){if(mode==='play')pause();previous=mode;show('help')}
 function closeHelp(){show(previous)}
@@ -267,14 +295,14 @@ function enter(owner){
  if(!owner)expand();
  enable();$('roomhome').hidden=true;$('waiting').hidden=false;
  $('launch').hidden=!owner;$('launch').disabled=true;$('copy').hidden=!owner;$('players').replaceChildren();
- $('roommap').textContent=owner?D.maps[prefs.map].name+' · '+t(prefs.squad?'Squad':'Solo'):t('Joining {0}',code);
+ $('roommap').textContent=owner?D.mapTitle(prefs):t('Joining {0}',code);
  const r=new D.Room(owner,{...prefs,touch:mobile,code},{
    status:msg=>{if(room===r)$('connection').textContent=t(msg)},
    lost:msg=>{if(room!==r)return;multi();$('connection').textContent=t(msg)},
    roster:(opts,id)=>{
     if(room!==r)return;
     $('launch').disabled=opts.guns.length<2;
-    $('roommap').textContent=D.maps[opts.map].name+' · '+t(opts.squad?'Squad':'Solo')+' · '+t('{0}/4 joined',opts.guns.length);
+    $('roommap').textContent=D.mapTitle(opts)+' · '+t('{0}/4 joined',opts.guns.length);
     const list=$('players');list.replaceChildren();
     for(let i=0;i<4;i++){
      const el=document.createElement('div');
@@ -305,7 +333,7 @@ on('copy',async()=>{
  }
 });
 on('play',()=>start());on('again',()=>onlineResult?multi():start());on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
-on('pause',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
+on('pause',pause);on('lightkey',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
 on('map',e=>{
  const b=$('map');
  if(!b.classList.contains('big')||!e.detail){map();return}
@@ -422,6 +450,7 @@ function draw(dt){
 function frame(){
  const now=performance.now(),dt=Math.min(.48,(now-stamp)/1000);
  if(dt<.006||!running())return;stamp=now;
+ const priorLight=match.lighting,priorDark=match.map.night;
  const key=k=>Number(keys.has(k));
  const input={x:jx+key('KeyD')-key('KeyA'),z:jz+key('KeyW')-key('KeyS'),turn:key('ArrowRight')-key('ArrowLeft'),
   tilt:key('ArrowUp')-key('ArrowDown'),fire:keys.has('KeyF')||[...pointers.values()].some(p=>p.fire),
@@ -430,7 +459,7 @@ function frame(){
  acc+=dt;
  while(acc>=1/60){
   if(guest){
-   if(match.state!=='over'){match.skyTime+=1/60;match.drive(1/60,input,true);match.fade(1/60)}
+   if(match.state!=='over'){match.skyTime+=1/60;match.syncLight();match.drive(1/60,input,true);match.fade(1/60)}
   }else match.step(1/60,input,room?.inputs);
   acc-=1/60;
  }
@@ -440,6 +469,9 @@ function frame(){
  match.events.length=0;
  if(mode==='play'){airSound(match.me.air||(match.map.night?4:0))}
  if(mode==='play'||match.state==='over')draw(dt);
+ else if(mode==='break'&&room&&(priorDark!==match.map.night||priorLight!==match.lighting||$('break').dataset.light!==(match.map.night?'night':'day')||$('liveLights').querySelector('[aria-pressed=true]')?.dataset.light!==match.lighting)){
+  pauseLabels();draw(0);
+ }
  if(match.state==='over')finish();
 }
 function loop(){if(!running())return;frame();if(running())loopID=requestAnimationFrame(loop)}

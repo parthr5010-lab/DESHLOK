@@ -16,7 +16,7 @@ let scale=1;
 const M=x=>256+x*scale,N=z=>256-z*scale;
 let noteTime=0,logs=[],lastMap=-1,wasBig=false,skyStamp,particles=[];
 function reset(map){
- logs=[];noteTime=0;lastMap=-1;$('note').hidden=true;$('map').classList.remove('big');
+ logs=[];noteTime=0;lastMap=-1;skyStamp='';wasBig=false;$('note').hidden=true;$('map').classList.remove('big');
  scale=512/map.size;
  const c=base.getContext('2d'),r=D.rng(402+map.id);
  c.fillStyle=['#597858','#728e9e','#ac6740'][map.id];c.fillRect(0,0,512,512);
@@ -85,8 +85,76 @@ function minimap(g,t){
  const path=v.air===3?[[0,-40],[6,-28],[6,-9],[37,8],[36,16],[6,8],[4,24],[14,32],[14,37],[0,33],[-14,37],[-14,32],[-4,24],[-6,8],[-36,16],[-37,8],[-6,-9],[-6,-28]]:[[0,-32],[19,19],[0,11],[-19,19]];
  path.forEach(([x,y])=>c.lineTo(x,y));c.closePath();c.fillStyle=v.air===3?'#f9fcff':'#ffe05e';c.strokeStyle='#192738';c.lineWidth=7;c.stroke();c.fill();c.restore();
 }
+// Build a few reusable, feathered cloud banks, with lit upper edges and
+// cooler undersides. Their direction is locked to the landscape.
+const clouds=[];
+function cloud(id){
+ if(clouds[id])return clouds[id];
+ const r=D.rng(7193+id*791),c=document.createElement('canvas');
+ c.width=448;c.height=164;
+ const ctx=c.getContext('2d');
+ function puff(x,y,w,h,rgb,a){
+  ctx.save();ctx.translate(x,y);ctx.scale(w,h);
+  const g=ctx.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,rgb+'de');g.addColorStop(.63,rgb+'89');g.addColorStop(1,rgb+'00');
+  ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ for(let j=0;j<28;j++){
+  const u=(r()-.5)*290;
+  puff(224+u,108+r()*21,29+r()*61,8+r()*24,'#a8b8ca',.42);
+ }
+ for(let j=0;j<68;j++){
+  const u=(r()-.5)*333,d=Math.max(0,1-Math.abs(u)/171);
+  const x=224+u,y=104+(r()-.5)*19-d*(13+36*r())*(1+.3*sin(u*.072+id));
+  const w=14+30*r(),h=(10+21*r())*(.75+.53*d);
+  puff(x,y,w,h,'#d1dae1',.47);
+  puff(x+6,y-5,w*.86,h*.86,'#fffaf0',.66);
+ }
+ return clouds[id]=c;
+}
+function atmosphere(g,c,cam){
+ const {w,h,focal,yaw,dark}=cam;
+ c.save();
+ if(cam.y>235){
+  // Wisps below the flight path move with the drop. Leave the centre clear.
+  for(let j=0;j<16;j++){
+   const x=(.5+angle((j+.23)*TAU/16-yaw)*focal/w)*w;
+   if(x<-.5*w||x>1.5*w)continue;
+   const y=h*((j*.373+g.skyTime*.041)%1.4-.21),width=h*(.56+.57*cos(j*33)**2);
+   const edge=clamp((Math.abs(x-w/2)/w-.14)*3.6,0,1);
+   c.globalAlpha=edge*(.5-.37*dark)*clamp((cam.y-235)/170,0,1);
+   if(c.globalAlpha>.005)c.drawImage(cloud(j%4),x-width*.5,y,width,width*.24);
+  }
+ }
+ c.globalAlpha=1;
+ const grade=c.createRadialGradient(w*.49,h*.46,h*.22,w*.5,h*.48,Math.hypot(w,h)*.57);
+ grade.addColorStop(0,'#03152a00');grade.addColorStop(.61,'#09172b08');grade.addColorStop(1,'#06112252');
+ c.fillStyle=grade;c.fillRect(0,0,w,h);
+ const twilight=4*dark*(1-dark);
+ if(twilight>.02){
+  const tint=c.createLinearGradient(0,0,0,h);
+  tint.addColorStop(0,'#f8893e51');tint.addColorStop(1,'#61235308');
+  c.globalAlpha=twilight;c.fillStyle=tint;c.fillRect(0,0,w,h);
+ }
+ if(g.view.air===3){
+   const f=g.flight;
+   for(const q of [-1,1]){
+    const wing=(x,y,z)=>D.project(cam,f.x+cos(f.yaw)*x+sin(f.yaw)*z,f.y+y,f.z+cos(f.yaw)*z-sin(f.yaw)*x);
+    const a=wing(q*21,1.86,-.94),b=wing(q*21.56,1.45,-22);
+    if(!a||!b)continue;
+    const grad=c.createLinearGradient(a.x,a.y,b.x,b.y);
+    grad.addColorStop(0,'#f6feffba');grad.addColorStop(.4,'#e7f2ff53');grad.addColorStop(1,'#c2e2ff00');
+    c.globalAlpha=.9-.38*dark;
+    line(c,a.x,a.y,b.x,b.y,grad,Math.max(1,h*.003));
+    c.globalAlpha=.3-.19*dark;
+    line(c,a.x,a.y,b.x,b.y,grad,Math.max(3,h*.011));
+   }
+ }
+ c.restore();
+}
 function weather(g,c,cam){
  const {w,h}=cam,now=g.skyTime,m=g.view;
+ atmosphere(g,c,cam);
  // Drifting supply flare smoke. Test each height against the world before compositing.
  if(cam.y<190)for(const o of g.map.pickups){
   if(!o.live||o.k!=='crate'||dist(m,o)>180)continue;
@@ -116,7 +184,7 @@ function weather(g,c,cam){
   }
   c.restore();
  }
- if(g.map.night&&cam.y<120){
+ if(g.map.night){
   c.save();c.globalCompositeOperation='lighter';
   if(cam.y<22)for(const o of g.map.lanterns){
     if(dist(m,o)>96)continue;
@@ -149,7 +217,8 @@ function weather(g,c,cam){
     const glow=c.createRadialGradient(a.x,a.y,0,a.x,a.y,r);glow.addColorStop(0,'#ffae4845');glow.addColorStop(1,'#ff803800');
     c.fillStyle=glow;c.fillRect(a.x-r,a.y-r,2*r,2*r);
   }
-  c.strokeStyle='#c6e4ff47';c.lineWidth=.84;c.beginPath();
+  c.globalAlpha=cam.y>120?.42:cam.dark;
+  c.strokeStyle='#c6e4ff59';c.lineWidth=.84;c.beginPath();
   for(const [a,b,d] of particles){
    const x=((a+now*.16*d+4-cam.yaw*.14)%1)*w,y=((b+now*1.71*d)%1)*h;
    c.moveTo(x,y);c.lineTo(x-2*d,y-13*d);
@@ -185,14 +254,19 @@ function resize(w,h){
 }
 function skybox(cam){
  const {w,h,oy,focal,pitch,yaw}=cam,hz=oy+Math.tan(pitch)*focal;
- const stamp=cam.map+'-'+cam.night+'-'+Math.round(hz)+'/'+Math.round(yaw*focal*.5)+'/'+Math.round(focal);
+ const dark=cam.dark??Number(cam.night),stamp=cam.map+'-'+Math.round(dark*100)+'-'+Math.round(hz)+'/'+Math.round(yaw*focal*.5)+'/'+Math.round(focal);
  if(skyStamp===stamp)return;
  skyStamp=stamp;const c=sky;
  const grad=c.createLinearGradient(0,hz-focal*.86,0,hz+focal*.05);
- const colors=cam.night?['#020919','#0a1e38','#163957','#25425a']:D.maps[cam.map].sky;
- [0,.41,.75,1].forEach((k,i)=>grad.addColorStop(k,colors[i]));
+ const nightColors=[0x020919,0x0a1e38,0x163957,0x25425a],sunset=[0x34417c,0xb96c77,0xf09b68,0xffc17d];
+ [0,.41,.75,1].forEach((k,i)=>{
+   const day=parseInt(D.maps[cam.map].sky[i].slice(1),16);
+   const tone=dark<.5?D.mix(day,sunset[i],dark*2):D.mix(sunset[i],nightColors[i],dark*2-1);
+   grad.addColorStop(k,'#'+tone.toString(16).padStart(6,'0'));
+ });
  c.fillStyle=grad;c.fillRect(0,0,w,h);
- const sx=w*.5+angle(.53-yaw)*focal,sy=hz-focal*.39;
+ const sx=w*.5+angle(.53-yaw)*focal,sy=hz-focal*(.025+.365*Math.abs(1-2*dark));
+ c.save();c.globalAlpha=Math.abs(1-2*dark);
  if(cam.night){
   const rng=D.rng(552);
   for(let i=0;i<185;i++)arc(c,w*.5+angle(rng()*TAU-yaw)*focal,hz-focal*rng(),rng()+.25,'#c8faffaa',true);
@@ -203,13 +277,17 @@ function skybox(cam){
   const halo=c.createRadialGradient(sx,sy,0,sx,sy,focal*.47);halo.addColorStop(0,'#fffacb');halo.addColorStop(.15,'#ffe09fbc');halo.addColorStop(1,'#ffd47800');
   c.fillStyle=halo;c.fillRect(0,0,w,h);arc(c,sx,sy,focal*.045,'#fff9d8',true);
  }
- for(let i=0;i<27;i++){
-  const x=w*.5+angle(i/27*TAU-yaw)*focal,y=hz-(.2+.22*(1+sin(i*41)))*focal;
-  if(x<-focal*.3||x>w+focal*.3)continue;
-  c.beginPath();
-  for(const [a,b]of [[-1,0],[-.58,-.11],[-.29,-.09],[-.07,-.22],[.16,-.22],[.41,-.1],[.67,-.1],[1,0]])c.lineTo(x+a*focal*.126,y+b*focal*.126);
-  c.closePath();c.fillStyle='#fff5e24b';c.fill();
+ c.restore();
+ c.save();
+ for(let i=0;i<29;i++){
+  const x=w*.5+angle(i/29*TAU-yaw)*focal;
+  const y=hz-(.05+.33*(1+sin(i*41)))*focal;
+  const width=focal*(.49+.18*cos(i*9)),height=width*(.21+.083*sin(i*33));
+  if(x<-width*.5||x>w+width*.5||y<-height||y>h+height)continue;
+  c.globalAlpha=(.71-.57*dark)*(.8+.19*cos(i*23));
+  c.drawImage(cloud(i%4),x-width*.5,y-height*.64,width,height);
  }
+ c.restore();
 }
 function compass(g,w,h){
  const tiny=w<620,small=w<981||h<600;
@@ -308,6 +386,17 @@ function status(g,dt){
  const m=g.me,landing=!!m.air;
  const big=$('map').classList.contains('big');
  $('mapinfo').hidden=!big;
+ const light=$('lightkey'),night=g.map.night;
+ const key=[D.locale.lang,g.map.id,g.lighting,+night,g.lightRemaining].join('/');
+ if(light.dataset.status!==key){
+  light.dataset.status=key;
+  const current=tr(night?'Night':'Day');
+  light.dataset.light=night?'night':'day';
+  light.querySelector('use').setAttribute('href',night?'#moonicon':'#sunicon');
+  light.querySelector('span').textContent=g.lighting==='auto'?time(g.lightRemaining):current;
+  light.setAttribute('aria-label',tr('Time of day')+' · '+(g.lighting==='auto'?tr('Auto')+' · ':'')+current);
+  $('arena').setAttribute('aria-label',g.map.info.name+' · '+tr(night?'Rainy night':'Day'));
+ }
  $('land').hidden=m.air===1;
  label('landlabel',tr(m.air===3?'Jump':'Open parachute'));
  $('markdrop').hidden=m.air!==3;

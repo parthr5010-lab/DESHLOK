@@ -56,25 +56,55 @@ function preview(i,night){
  (night?['#061120','#0c233d','#173759','#2f5468']:D.maps[i].sky).forEach((color,n)=>gradient.addColorStop(n/3,color));ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
  const eye=g.me;Object.assign(eye,{air:0,x:-1,z:-48,y:0,yaw:.32,pitch:-.27});
  const cam=D.setCamera(g.camera(),w,h);cam.x=-7;cam.y=19;cam.z=-58;cam.alt=0;
- const scene=D.landscape(g.map);
+ const scene=D.landscape(g.map,{x:0,y:12,z:0,preview:true});
  const cpu=new D.Scanline(document.createElement('canvas'));cpu.canvas.width=w;cpu.canvas.height=h;cpu.resize(w,h);
  cpu.render(cam,scene,new D.Mesh());ctx.drawImage(cpu.canvas,0,0);
  mapsCache[key]=canvas;return canvas;
 }
+function lightTitle(mode){
+ return t(mode==='auto'?'Auto':mode==='night'?'Rainy night':'Day');
+}
+function mapTitle(opts){
+ return [D.maps[opts.map].name,opts.km+' km',t(opts.squad?'Squad':'Solo'),lightTitle(D.lightMode(opts.lighting,opts.night))].join(' · ');
+}
+function highlight(group,mode,locked=false){
+ for(const b of group.querySelectorAll('[data-light]')){
+  b.setAttribute('aria-pressed',String(b.dataset.light===mode));
+  b.disabled=locked;
+ }
+}
+function mapImage(i,mode){
+ if(mode!=='auto')return preview(i,mode==='night');
+ if(mapsCache[i+6])return mapsCache[i+6];
+ const day=preview(i,false),night=preview(i,true);
+ const c=document.createElement('canvas');c.width=day.width;c.height=day.height;
+ const ctx=c.getContext('2d');ctx.drawImage(day,0,0);
+ ctx.beginPath();ctx.moveTo(224,0);ctx.lineTo(390,0);ctx.lineTo(390,204);ctx.lineTo(154,204);ctx.clip();ctx.drawImage(night,0,0);
+ return mapsCache[i+6]=c;
+}
 function setup(prefs,apply){
- const sizes=[...document.querySelectorAll('#sizes button')],lights=[...document.querySelectorAll('#lights button')];
+ const sizes=[...document.querySelectorAll('#sizes button')];
  sizes.forEach((b,i)=>b.onclick=()=>{prefs.km=i?4:2;labels();apply()});
- lights.forEach((b,i)=>b.onclick=()=>{prefs.night=!!i;labels();apply();choose(0)});
+ const controls=document.querySelectorAll('#lights button,#homeLights button');
+ for(const b of controls)b.onclick=()=>{
+  if(b.dataset.light===prefs.lighting)return;
+  prefs.lighting=b.dataset.light;labels();apply();
+  if(b.closest('#lights')){
+   // Keep the three map buttons and their current selection stable during a tap.
+   [...$('choices').children].forEach((el,i)=>el.firstElementChild.replaceWith(mapImage(i,prefs.lighting)));
+  }
+ };
  const tabs=document.querySelectorAll('.tabs button');
  function labels(){
   sizes.forEach((b,i)=>b.setAttribute('aria-pressed',prefs.km===(i?4:2)));
-  lights.forEach((b,i)=>b.setAttribute('aria-pressed',prefs.night===!!i));
-  $('maplabel').textContent=t('Map')+' · '+prefs.km+' km'+(prefs.night?' ☾':'');
+  highlight($('homeLights'),prefs.lighting);highlight($('lights'),prefs.lighting);
+  $('lobby').dataset.light=prefs.lighting;
+  $('maplabel').textContent=t('Map')+' · '+prefs.km+' km';
   $('levelname').textContent=D.maps[prefs.map].name;
   $('teamname').textContent=t(prefs.squad?'Squad':'Solo');
   const gun=D.weapons[prefs.gun];
   $('armname').textContent=gun.name+' '+gun.type;
-  $('configroom').firstElementChild.textContent=D.maps[prefs.map].name+'  ·  '+t(prefs.squad?'Squad':'Solo')+'  ·  '+gun.name;
+  $('configroom').firstElementChild.textContent=mapTitle(prefs)+' · '+gun.name;
  }
  function choose(tab){
   $('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
@@ -93,7 +123,7 @@ function setup(prefs,apply){
   items.forEach((item,i)=>{
     const b=document.createElement('button');b.className='option';b.setAttribute('aria-pressed',i===current);
     if(tab===0){
-     b.appendChild(preview(i,prefs.night));
+     b.appendChild(mapImage(i,prefs.lighting));
      b.insertAdjacentHTML('beforeend','<div><small>'+t(item.hint)+'</small><strong>'+item.name+'</strong><p>'+t(item.sub)+'</p></div>');
     }else if(tab===1){
      const hero='<svg><use href="#man"/></svg>';
@@ -112,5 +142,5 @@ function setup(prefs,apply){
  tabs.forEach((b,i)=>b.onclick=()=>choose(i));
  labels();return {choose,labels};
 }
-Object.assign(D,{setup,silhouette});
+Object.assign(D,{setup,silhouette,lightTitle,mapTitle,highlight});
 })(globalThis.Drop);

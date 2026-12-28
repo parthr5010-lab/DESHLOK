@@ -1,6 +1,6 @@
 (function(D){
 'use strict';
-const {Island,PI,TAU,cos,sin,atan,len,dist,clamp,rng,angle}=D;
+const {Island,PI,TAU,cos,sin,atan,len,dist,clamp,rng,angle,blendRGB}=D;
 const weapons=[
  {name:'RANGER',type:'AR',cap:30,delay:.119,reload:1.74,damage:25,range:220,kick:.009,zoom:.5,color:'#ffb344',desc:'Balanced automatic rifle'},
  {name:'SWIFT',type:'SMG',cap:36,delay:.075,reload:1.37,damage:18,range:82,kick:.006,zoom:.38,color:'#66e8c5',desc:'Fast bursts at close range'},
@@ -67,9 +67,19 @@ function soldier(p,i,g){
    wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(human?(n===4?1:2):2):0),
    crouch:false,duck:0,plates:human?0:15,healing:0,supply:0,stock:human?[2,5,2]:[1,2+i%4,1],boost:0,reloading:0,lastFoot:0};
 }
+// The scene, weather and room snapshots all use the same simulation clock.
+// Older builds saved a boolean. Preserve explicit Day even when saved as a string.
+const LIGHT_SECONDS=30;
+const lightMode=(mode,night)=>{
+ if(['day','night','auto'].includes(mode))return mode;
+ if([false,0,'false','0','day'].includes(night))return 'day';
+ if([true,1,'true','1','night'].includes(night))return 'night';
+ return 'auto';
+};
 class Match{
- constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false}={}){
-  this.map=new Island(slot(map,3),squad,km,night);stockMap(this.map);this.r=rng(seed);this.touch=touch;
+ constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting}={}){
+  this.lighting=lightMode(lighting,night);this.lightStart=0;
+  this.map=new Island(slot(map,3),squad,km,this.lighting==='night');stockMap(this.map);this.r=rng(seed);this.touch=touch;
   this.squad=squad;this.guns=guns;this.touches=touches;this.humans=guns.length;this.index=me;
   this.actors=this.map.spawn.map((p,i)=>soldier(p,i,this));this.me=this.actors[me];
   this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=16;
@@ -77,6 +87,26 @@ class Match{
   this.zone={x:0,z:0,r:this.map.edge*1.43};this.phase=1;this.until=44;this.closing=false;
   const f=this.flight;
   for(const a of this.actors)Object.assign(a,{x:f.x,y:f.y,z:f.z,yaw:f.yaw+.32,pitch:-.02});
+ }
+ get lightElapsed(){return Math.max(0,this.skyTime-this.lightStart+1e-7)}
+ get lightRemaining(){return this.lighting==='auto'?Math.ceil(LIGHT_SECONDS-this.lightElapsed%LIGHT_SECONDS):0}
+ get darkness(){
+  if(this.lighting!=='auto')return Number(this.map.night);
+  // Centre a six-second fade on sunrise or sunset. Start in full daylight.
+  const elapsed=this.lightElapsed-(LIGHT_SECONDS-3);
+  if(elapsed<0)return 0;
+  const phase=elapsed%(2*LIGHT_SECONDS);
+  const value=clamp(Math.min(phase,LIGHT_SECONDS+6-phase)/6,0,1);
+  return value*value*(3-2*value);
+ }
+ syncLight(){
+  this.map.night=this.lighting==='night'||(this.lighting==='auto'&&Math.floor(this.lightElapsed/LIGHT_SECONDS)%2===1);
+ }
+ setLighting(mode,from=this.skyTime){
+  if(!['day','night','auto'].includes(mode))return;
+  this.lighting=mode;
+  this.lightStart=Number.isFinite(from)?clamp(from,0,this.skyTime):this.skyTime;
+  this.syncLight();
  }
  get view(){
   const m=this.me;
@@ -186,8 +216,9 @@ class Match{
     for(const h of this.map.buildings)if(Math.abs(m.x-h.x)<h.w*.5&&Math.abs(m.z-h.z)<h.d*.5&&dy>0)t=Math.min(t,(3.18-eye)/dy);
     if(eye+dy*t<.32)t=(eye-.32)/-dy;
   }
-  return {x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,m.lens[m.wep])-1)*m.zoom)),night:this.map.night,alt:m.y,
-    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:this.map.night?0x173957:this.map.info.fog,map:this.map.id};
+  const dark=this.darkness;
+  return {dark,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,m.lens[m.wep])-1)*m.zoom)),night:this.map.night,alt:m.y,
+    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
  }
  look(dx,dy){const m=this.me;if(!m.alive)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
  findTarget(cam=this.camera(),extra=0){
@@ -514,7 +545,7 @@ class Match{
  }
  step(dt,input={},inputs=[]){
    if(this.state==='over')return;
-   this.skyTime+=dt;
+   this.skyTime+=dt;this.syncLight();
    if(this.humans>1&&this.skyTime>=this.flight.span-.15)for(const a of this.actors)if(a.air===3)this.with(a.i,()=>this.exit());
    if(this.started){this.clock+=dt;this.updateRing(dt);if(this.state!=='live')return}
    for(const a of this.actors){
@@ -529,5 +560,5 @@ class Match{
 }
 for(const prop of ['pitch','kick','zoom','ads','red','source','pip','reward','danger','wep','loaded','reserve','healing','reloading','place','damage'])
  Object.defineProperty(Match.prototype,prop,{get(){return this.me[prop]},set(v){this.me[prop]=v}});
-Object.assign(D,{weapons,Match,aid,slot,lootTypes,load,capacity,maxZoom});
+Object.assign(D,{weapons,Match,aid,slot,lootTypes,load,capacity,maxZoom,lightMode,LIGHT_SECONDS});
 })(globalThis.Drop);

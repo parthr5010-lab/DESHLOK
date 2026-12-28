@@ -11,11 +11,14 @@
 <meta name="description" content="Drop into three 3D battlegrounds. Play solo, lead a squad or create a room for up to four friends.">
 <title>Dropline · Battle Royale</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6lights">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
 <defs>
+<symbol id="sunicon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.55"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="moonicon" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/><path d="M18 2v5m-2.5-2.5h5"/></symbol>
+<symbol id="autoicon" viewBox="0 0 24 24"><path d="M21.4 10A9.5 9.5 0 0 0 4 7l-1 2m0-5v5h5M2.6 14A9.5 9.5 0 0 0 20 17l1-2m0 5v-5h-5"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="chute" viewBox="0 0 24 24"><path d="M2 11a10 9 0 0 1 20 0Q19 9 16 11Q12 9 8 11Q5 9 2 11ZM8 11q0-7 4-9 4 2 4 9M2 11l8 8m12-8-8 8M8 11l3 8m5-8-3 8M10 19h4v3h-4z"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.8"/></symbol>
 <symbol id="man" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2q0-5 8-5t8 5v2z"/></symbol>
@@ -61,6 +64,11 @@
  <section class="hero">
   <div class="kicker"><i></i><svg><use href="#chute"/></svg><i></i> Battle Royale</div>
   <h1 aria-label="Dropline">DROP<span>LINE</span></h1>
+  <div class="lighting" id="homeLights" role="group" aria-label="Time of day">
+    <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
+    <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
+    <button type="button" data-light="auto"><svg aria-hidden="true"><use href="#autoicon"/></svg>Auto</button>
+   </div>
   <div class="options">
    <button id="level" aria-label="Choose map"><small id="maplabel">Map</small><span id="levelname">Copper Bay</span><svg><use href="#edit"/></svg></button>
    <button id="team" aria-label="Choose mode"><small>Mode</small><span id="teamname">Solo</span><svg><use href="#edit"/></svg></button>
@@ -79,6 +87,7 @@
  <div id="hud">
   <div class="counter"><div>Alive <strong id="left">16</strong></div><div>Kills <strong id="kills">0</strong></div></div>
   <div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
+  <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
   <button id="map" aria-label="Toggle island map"><canvas width="512" height="512"></canvas></button>
   <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
@@ -147,7 +156,11 @@
   <div id="choices"></div>
   <div id="settings" hidden>
    <div class="chips" id="sizes"><button>2 × 2 km</button><button>4 × 4 km</button></div>
-   <div class="chips" id="lights"><button>Day</button><button>Rainy night</button></div>
+   <div class="lighting" id="lights" role="group" aria-label="Time of day">
+    <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
+    <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
+    <button type="button" data-light="auto"><svg aria-hidden="true"><use href="#autoicon"/></svg>Auto</button>
+   </div>
   </div><button id="equip" class="primary">Done</button>
  </section>
  <section class="panel" id="room" hidden>
@@ -171,6 +184,7 @@
  <section id="help" class="panel" hidden>
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
+  <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
   <p>Open the map and tap your landing spot. Jump from the plane and glide to the pin. Steer to take control. Your parachute opens automatically at 100 m.</p>
   <dl class="touch">
    <dt>Left stick</dt><dd>Steer or move. Push farther to sprint.</dd>
@@ -197,6 +211,12 @@
  </section>
  <section id="break" class="panel" hidden>
   <div class="sub" id="pausemap">Copper Bay</div><h2 id="pausedtitle">Paused</h2><p id="onlinewarn" hidden>Online play continues while this menu is open.</p>
+  <div class="lighting" id="liveLights" role="group" aria-label="Time of day">
+    <button type="button" data-light="day"><svg aria-hidden="true"><use href="#sunicon"/></svg>Day</button>
+    <button type="button" data-light="night"><svg aria-hidden="true"><use href="#moonicon"/></svg>Rainy night</button>
+    <button type="button" data-light="auto"><svg aria-hidden="true"><use href="#autoicon"/></svg>Auto</button>
+   </div>
+  <div id="timehelp"></div>
   <div class="row">
    <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
    <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -216,5 +236,5 @@
 </aside>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="island.js"></script><script src="locale.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="vendor/peer.js"></script><script src="network.js"></script><script src="setup.js"></script><script src="inventory.js"></script><script src="game.js"></script>
+<script src="island.js?v=6lights"></script><script src="locale.js?v=6lights"></script><script src="match.js?v=6lights"></script><script src="render.js?v=6lights"></script><script src="scenery.js?v=6lights"></script><script src="actors.js?v=6lights"></script><script src="overlay.js?v=6lights"></script><script src="vendor/peer.js?v=6lights"></script><script src="network.js?v=6lights"></script><script src="setup.js?v=6lights"></script><script src="inventory.js?v=6lights"></script><script src="game.js?v=6lights"></script>
 </body></html>

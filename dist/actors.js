@@ -1,0 +1,149 @@
+(function(D){
+'use strict';
+const {TAU,PI,sin,cos,dist,clamp,tone,mix,len,Mesh}=D;
+const paints=[0xf68117,0xe04830,0xe86735,0xc83426,0xfe4945,0xe44b24];
+const lootColor={ammo:0xf6b333,vest:0x49e6f9,crate:0xfd6436,med:0x73ee81,pack:0xffbf55,rifle:0xcf8dff};
+function parachute(m,accent){
+ const steps=14;
+ const point=(a,r,y)=>[cos(a)*r,y,sin(a)*r*.72];
+ m.set(m.x,m.y,m.z,m._rot());
+ for(let j=0;j<steps;j++){
+  const a=j*TAU/steps,b=(j+1)*TAU/steps;
+  const v=point(a,2.85,3.74),w=point(b,2.85,3.74),u=point(a,2.1,4.62),t=point(b,2.1,4.62);
+  const color=j%3===0?0x263748:j%2===0?accent:tone(accent,1.13);
+  m.quad(v,w,t,u,color);m.tri(u,t,[0,5.01,0],tone(color,1.17));
+  if(j%2===0)m.beam([cos(a)*.23,1.31,0],v,.024,0xe8d6aa);
+ }
+}
+function person(m,a,game,cam){
+ const mine=!a.i,far=dist(a,cam)>24;
+ const accent=paints[a.i?1+a.i%5:0],cloth=mine?0x24364c:0x60423c,boot=0x202833,armor=0x32475a,web=0xb88a56;
+ const walk=sin(a.stride)*a.move,jump=a.y>.09;
+ const base=jump?.025:.037*Math.abs(walk);
+ m.set(a.x,.048,a.z,0);
+ m.oval(-.32,.012,-.16,.86,.32,0x817249,8);
+ if(mine&&!cam.show)return;
+ m.set(a.x,a.y+base,a.z,a.yaw);m.tint=a.hit>0&&!mine?.55:0;
+ for(const s of [-1,1]){
+   const kick=jump?s*.17:walk*.345*s;
+   const hip=[s*.123,.92,0],knee=[s*.151,.508+Math.abs(kick)*.32,.064+kick*.52],
+         ankle=[s*.161,.123+Math.max(0,-kick)*.54,kick-.02];
+   m.beam(hip,knee,.207,cloth,.204);
+   m.beam(knee,ankle,.158,boot,.163);
+   if(!far){
+    m.box(...[ankle[0],ankle[1]-.049,ankle[2]+.056],.181,.147,.31,0x252d38);
+    m.box(knee[0],knee[1],knee[2]+.099,.177,.163,.067,0x626968);
+    m.box(hip[0]+s*.088,.823,kick*.24,.105,.202,.208,0x465761);
+   }
+ }
+ m.taper(0,.82,0,.267,.31,.272,cloth,6,.69,PI/6);
+ m.taper(0,1.01,0,.286,.373,.46,armor,8,.66,.394);
+ m.taper(0,.987,0,.305,.3,.108,0x202936,8,.68);
+ m.taper(0,1.446,0,.241,.224,.144,0x16606a,8,.92);
+ m.taper(0,1.531,0,.187,.219,.202,0x17232e,8,.97);
+ m.taper(0,1.65,0,.232,.222,.164,cloth,10,1.1,.314);
+ m.taper(0,1.811,0,.223,.158,.074,armor,10,1.1,.314);
+ m.box(0,1.675,.209,.35,.139,.121,0xff9624);
+ m.box(0,1.755,.21,.413,.05,.135,0x182430);
+ m.box(0,1.28,.19,.378,.206,.071,accent);
+ if(!far){
+   m.box(0,1.887,0,.076,.013,.304,accent);
+   m.beam([0,1.891,-.139],[0,1.81,-.24],.035,accent,.076);
+   m.box(0,1.757,-.248,.074,.121,.023,accent);
+   m.box(0,1.68,-.252,.327,.066,.05,0x18202b);
+   m.box(0,1.68,-.283,.146,.025,.022,0x8c9fa4);
+   for(const s of [-1,1]){
+     m.box(s*.22,1.64,0,.076,.193,.185,0x151e2a);
+     m.box(s*.25,1.64,.01,.033,.126,.118,0x465260);
+     m.box(s*.165,1.31,-.213,.071,.44,.185,web);
+     m.box(s*.165,1.24,.21,.063,.292,.08,web);
+     m.box(s*.22,1.05,-.136,.092,.162,.133,web);
+   }
+   m.box(0,1.258,-.276,.375,.446,.229,0x26333c);
+   m.box(0,1.285,-.333,.356,.406,.17,0x765639);
+   m.box(0,1.255,-.388,.315,.316,.088,0x9e7749);
+   m.box(0,1.361,-.438,.316,.09,.029,0xba8a4e);
+   m.box(0,1.222,-.438,.23,.058,.024,0x352d28);
+   for(const s of [-1,1])m.box(s*.108,1.265,-.453,.036,.309,.02,0x49392b);
+   m.box(.163,1.475,-.381,.044,.19,.035,0x13232e);
+   m.box(.163,1.594,-.381,.012,.115,.019,0x262528);
+   m.beam([-.15,1.49,-.076],[-.32,1.27,-.326],.103,0x187483,.049);
+ }
+ const flying=game.state==='landing'&&a.y>1.5;
+ const lift=mine?game.pitch*.62:0;
+ for(const s of [-1,1]){
+   const shoulder=[s*.314,1.396,0],elbow=flying?[s*.51,1.44,.11]:[s*(s>0?.439:.35),1.161,s>0?-.038:.351],
+      hand=flying?[s*.46,1.8,.14]:[s>0?.274:.235,1.319+lift*(s>0?.24:.73),s>0?.285:.706];
+   m.beam(shoulder,elbow,.161,cloth,.185);m.beam(elbow,hand,.132,0x374455,.127);
+   m.box(shoulder[0],1.407,.01,.167,.169,.245,accent);
+   m.box(...hand,.124,.127,.121,boot);
+   if(!far){m.box(s*.317,1.425,-.118,.102,.044,.015,0xffd7af);
+    m.box(s*.401,1.458,.022,.015,.056,.125,0xfad8aa)}
+ }
+ if(flying)parachute(m,mine?0xff8b28:accent);
+ else{
+   const y=1.39;
+   m.beam([.27,y,0],[.27,y+lift*.73,.802],.094,0x1a2c35,.137);
+   m.beam([.27,y+lift*.66,.75],[.27,y+lift,1.067],.057,0x121a23,.061);
+   m.beam([.27,y+.097+lift*.24,.29],[.27,y+.097+lift*.52,.53],.079,0x4a5d65,.061);
+   m.box(.27,1.251+lift*.44,.469,.073,.216,.102,0x202630);
+   if(a.fire>.073){
+    m.taper(.27,y+lift-.086,1.125,.133,.017,.19,0xffc434,6);
+    m.box(.27,y+lift,1.211,.075,.076,.18,0xffefab);
+   }
+ }
+ m.tint=0;
+}
+function actors(mesh,g,c,now){
+ const m=mesh.reset(),me=g.me;
+ for(const a of g.actors){
+  if(!a.alive)continue;
+  if(a.i&&((a.x-c.x)*c.fx+(a.z-c.z)*c.fz+(a.y-c.y)*c.fy<-4||dist(a,me)>104))continue;
+  person(m,a,g,c);
+ }
+ for(const item of g.map.pickups){
+  if(!item.live)continue;
+  const {x,z,k}=item,far=dist(me,item)>35;
+  if((x-c.x)*c.fx+(z-c.z)*c.fz<-4&&c.y<4)continue;
+  if(far&&k!=='crate'&&c.y<5)continue;
+  const cl=lootColor[k],size=k==='crate'?1.36:.714;
+  m.set(x,0,z,.32);
+  m.oval(-size*.2,.045,-size*.08,size*.93,size*.54,0x85734a,6);
+  m.box(0,size*.364,0,size,size*.712,size*.83,cl);
+  m.box(0,size*.426,0,size*1.03,size*.397,size*.844,0x3a4952);
+  for(const s of [-1,1])m.box(s*.299*size,.38*size,0,size*.091,.754*size,.87*size,0x253443);
+  if(k==='med'){
+   m.box(0,.318,-.31,.27,.078,.034,0xf1ffeb);m.box(0,.318,-.31,.072,.27,.034,0xf1ffeb);
+  }else if(k==='crate'){
+   m.taper(0,.975,0,.24,.035,6.8,0xff642d,5);
+   for(let j=0;j<8;j++){
+    const t=(j+now*1.63)%8;m.set(x+t*.21,1.37+t*1.02,z+.1*sin(now*2+j),t*.35);
+    m.taper(0,0,0,.47+t*.152,.31+t*.204,.84+t*.07,mix(0xf44322,0xdca170,t*.085),6);
+   }
+  }else if(!far){
+   m.set(x,.942+.095*sin(x+now*2.67),z,now*1.27);
+   m.taper(0,-.169,0,.008,.142,.172,cl,4);m.taper(0,0,0,.142,.008,.156,cl,4);
+  }
+ }
+ m.set();
+ for(const tr of g.traces){
+  const {x,y,z,to}=tr;
+  const delta=len(to.x-x,to.y-y,to.z-z),u=1-Math.min(1,tr.t/.096),v=Math.min(1,u+9/Math.max(1,delta));
+  const pt=t=>[x+(to.x-x)*t,y+(to.y-y)*t,z+(to.z-z)*t];
+  m.beam(pt(u),pt(v),tr.mine?.026:.034,tr.mine?0xffce4f:0xff7b42);
+ }
+ const zone=g.zone,rad=zone.r;
+ if(rad<87){
+   const n=112;
+   for(let i=0;i<n;i++){
+    const a=i*TAU/n,b=(i+1)*TAU/n,x=zone.x+sin(a)*rad,z=zone.z+cos(a)*rad,xx=zone.x+sin(b)*rad,zz=zone.z+cos(b)*rad;
+    const col=i%2?0x4de5ff:0x85fbff;
+    m.quad([x,.05,z],[x,.17,z],[xx,.17,zz],[xx,.05,zz],col);
+    if(i%2===0&&rad>7)m.beam([x,0,z],[x+.23*sin(now+i),3+sin(i*1.71+now)*1.52,z],.04,0x43cdff);
+    if(i%3===0){const h=.66+sin(i+now)*.14;m.quad([x,h,z],[x,h+.05,z],[xx,h+.05,zz],[xx,h,zz],0x60d1ff)}
+   }
+ }
+ return m;
+}
+Object.assign(D,{actors,lootColor});
+})(globalThis.Drop);

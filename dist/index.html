@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#081d29">
+<meta name="description" content="Drop into Copper Bay for a fast solo 3D battle royale. Grab supplies, beat 15 bots and stay inside the circle.">
+<title>Dropline · Copper Bay</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
+<defs>
+<symbol id="chute" viewBox="0 0 24 24"><path d="M2 11a10 9 0 0 1 20 0Q19 9 16 11Q12 9 8 11Q5 9 2 11ZM8 11q0-7 4-9 4 2 4 9M2 11l8 8m12-8-8 8M8 11l3 8m5-8-3 8M10 19h4v3h-4z"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+<symbol id="man" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2q0-5 8-5t8 5v2z"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1.2 6q.6 5-4 2L15 15H9l-3 3q-5 3-4-2l1-6q1-5 5-5zM6 10.5h4M8 8.5v4m7-2h.1M18 9h.1"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8"/></symbol>
+<symbol id="scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5M12 12h.01"/></symbol>
+<symbol id="pauseicon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="bullet" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1q4 3 4 8v8H8V9q0-5 4-8zM8 19h8v3H8z" transform="rotate(38 12 12)"/><path d="m5 11-3 4m5-9L4 9m9 11 3-4"/></symbol>
+<symbol id="run" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path stroke-width="2.4" d="m3 8 5-2 4 2-3.5 6 6 1 3 6m-9-7-3 6H2m10-12 4 3 5-5"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1 7M4 5v6h6"/></symbol>
+<symbol id="med" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="armor" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 6-8 11-8-5-8-11V5z"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m12 2 8 18-8-4-8 4z" fill="currentColor" stroke="none"/></symbol>
+</defs>
+</svg>
+<main id="lobby">
+ <div id="tools">
+  <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
+  <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+ </div>
+ <section class="hero">
+  <div class="kicker"><i></i><svg><use href="#chute"/></svg><i></i> Battle Royale</div>
+  <h1 aria-label="Dropline">DROP<span>LINE</span></h1>
+  <div class="mode"><svg><use href="#pin"/></svg>Copper Bay<b></b><svg><use href="#man"/></svg>Solo <em>·</em> 15 bots</div>
+  <div class="actions">
+   <button id="play" class="primary"><svg><use href="#chute"/></svg>Play</button>
+   <button id="guide" class="secondary"><svg><use href="#pad"/></svg>How to play</button>
+  </div>
+ </section>
+ <div class="record"><svg><use href="#cup"/></svg>Wins <strong id="wins">0</strong><b></b><svg><use href="#scope"/></svg>Best kills <strong id="best">0</strong></div>
+</main>
+<section id="arena" hidden aria-label="Copper Bay">
+ <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
+ <div id="look"></div>
+ <div id="hud">
+  <div class="counter"><div><strong id="left">16</strong> Alive</div><div><strong id="kills">0</strong> Kills</div></div>
+  <div id="feed"></div>
+  <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
+  <button id="map" aria-label="Toggle island map"><canvas width="512" height="512"></canvas></button>
+  <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
+  <div id="note" hidden><strong></strong><small></small></div>
+  <div id="task" hidden></div>
+  <div id="landing"><span id="alt"></span><button id="land" class="secondary">Land now</button></div>
+  <div id="stick" class="touch"><div id="nub"></div></div>
+  <div id="ground" hidden>
+   <div id="life">
+    <button id="heal" class="circle" title="Medkit (E)" aria-label="Use medkit"><svg><use href="#med"/></svg><span id="meds">2</span></button>
+    <div class="meters">
+     <div><svg><use href="#armor"/></svg><div class="track"><i id="armorbar"></i></div><span id="vest">0</span></div>
+     <div><svg><use href="#med"/></svg><div class="track"><i id="hpbar"></i></div><span id="hp">100</span></div>
+    </div>
+   </div>
+   <div id="loadout">
+    <button id="swapgun" aria-label="Switch weapon" title="Switch weapon (1)"><svg><use href="#swap"/></svg><span id="weapon"></span></button>
+    <button id="reloadgun" aria-label="Reload" title="Reload (R)"><strong id="mag"></strong><span id="reserve"></span><svg><use href="#reload"/></svg></button>
+   </div>
+   <button id="fire" class="circle touch" aria-label="Fire"><svg><use href="#bullet"/></svg></button>
+   <button id="scopebtn" class="circle touch" aria-label="Aim"><svg><use href="#scope"/></svg></button>
+   <button id="jump" class="circle touch" aria-label="Jump"><svg><use href="#run"/></svg></button>
+   <div id="pc"><kbd>WASD</kbd> Move &nbsp; <kbd>Drag</kbd> Look &nbsp; <kbd>Click</kbd> Fire &nbsp; <kbd>Q</kbd> Aim &nbsp; <kbd>H</kbd> Help</div>
+  </div>
+ </div>
+</section>
+<aside id="shade" hidden>
+ <section id="help" class="panel" hidden>
+  <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
+  <h2>How to play</h2>
+  <p>Outlast 15 bots. Stay inside the blue circle and walk over supplies to pick them up.</p>
+  <dl class="touch">
+   <dt>Left stick</dt><dd>Steer or move. Push farther to sprint.</dd>
+   <dt>Swipe</dt><dd>Look around and aim.</dd>
+   <dt><svg><use href="#bullet"/></svg> Fire</dt><dd>Hold to shoot. Drag to aim as you fire.</dd>
+   <dt><svg><use href="#scope"/></svg> Scope</dt><dd>Toggle zoom.</dd>
+   <dt><svg><use href="#swap"/></svg> Weapon</dt><dd>Tap the name to switch. Tap ammo to reload.</dd>
+   <dt><svg><use href="#med"/></svg> Medkit</dt><dd>Heal up to 65 health.</dd>
+  </dl>
+  <dl class="desktop">
+   <dt>WASD · Shift</dt><dd>Move or sprint</dd><dt>Space</dt><dd>Jump</dd>
+   <dt>Drag</dt><dd>Turn while firing or drag with right click to aim.</dd>
+   <dt>Left click · F</dt><dd>Hold to fire</dd><dt>Right click · Q</dt><dd>Toggle scope</dd>
+   <dt>R · 1</dt><dd>Reload or switch weapons</dd>
+   <dt>E · M</dt><dd>Use medkit or expand map</dd><dt>P · Esc</dt><dd>Pause or resume</dd>
+  </dl>
+  <p class="tip">Red smoke marks rare supplies. Red dots on the map show nearby gunfire.</p>
+  <button id="gotit" class="primary">Got it</button>
+ </section>
+ <section id="break" class="panel" hidden>
+  <div class="sub">Copper Bay</div><h2>Paused</h2>
+  <div class="row">
+   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
+   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+   <button id="how" class="icon" aria-label="How to play"><svg><use href="#pad"/></svg></button>
+  </div>
+  <button class="primary" id="resume">Resume</button>
+  <button class="leave secondary">Leave match</button>
+ </section>
+ <section id="score" class="panel" hidden>
+  <div class="sub" id="outcome"></div><h2 id="rank"></h2><p id="cause"></p>
+  <div class="row results"><div><strong id="kstat"></strong>Kills</div><div><strong id="dstat"></strong>Damage</div><div><strong id="tstat"></strong>Time</div></div>
+  <button id="again" class="primary"><svg><use href="#chute"/></svg>Play again</button>
+  <button class="leave secondary">Back to lobby</button>
+ </section>
+</aside>
+<div id="flash" role="status" hidden></div>
+<script src="island.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="game.js"></script>
+</body></html>

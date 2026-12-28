@@ -10,25 +10,27 @@ function boxName(g,o){
  return t(o.k==='crate'?'Airdrop':'Supply crate');
 }
 function itemInfo(k,qty,m,bag){
- const n=Number(k.slice(-1)),gun=D.weapons[n];
+ const n=Number(k.replace(/^\D+/,'')),gun=D.weapons[n];
+ if(k.startsWith('bag'))return [t('Backpack')+' Lv.'+n,n>m.bag?t('Upgrade'):t('Equipped'),'<svg><use href="#packicon"/></svg>','#ffbf42'];
+ if(k.startsWith('scope'))return [n+'× '+t('Scope'),m.scopes.includes(n)?t('Equipped'):t('Pick up'),'<svg><use href="#scope"/></svg>','#7adeff'];
  if(k.startsWith('gun')){
   const note=bag?t(m.wep===n?'In hand':'Equip')+' · '+m.loaded[n]+' / '+m.reserve[n]:
-   m.slots.includes(n)?t('Spare')+' · '+(qty-1)+' '+t('rds'):t('Tap to equip');
+   m.slots.includes(n)?t('Spare')+' · '+(qty-1)+' '+t('rds'):t('Swap')+' '+D.weapons[m.wep].name;
   return [gun.name+' '+gun.type,note,D.silhouette(n),gun.color];
  }
  const ammo=k.startsWith('ammo');
- const name=ammo?gun.type+' '+t('ammo'):t(labels[k]);
+ const name=ammo?gun.name+' '+t('ammo'):t(labels[k]);
  const pic='<svg><use href="#'+(ammo?'rounds':icons[k])+'"/></svg>';
- return [name,(bag?t(k==='vest'?'Repair':'Use')+' · ':'')+'× '+qty,pic,ammo?'#ffcf76':colors[k]];
+ return [name,(bag?t(ammo?'Drop mag':k==='vest'?'Repair':'Use')+' · ':'')+'× '+qty,pic,ammo?'#ffcf76':colors[k]];
 }
 function inventory(getGame,act,unmap){
- let panel=null,signature='',prevGame,quick=[],activeIndex=0,near=[],lastPrompt='';
+ let discard=false,panel=null,signature='',prevGame,quick=[],activeIndex=0,near=[],lastPrompt='';
  const inv=$('inventory'),list=$('items'),open=$('openloot');
  const isBag=()=>panel==='bag';
  function close(){
-  panel=null;signature='';inv.hidden=true;
+  discard=false;panel=null;signature='';inv.hidden=true;
  }
- function valid(){const g=getGame();return g?.me.alive&&g.state==='live'}
+ function valid(){const g=getGame();return g?.me.alive&&!g.me.air&&g.state==='live'}
  function show(target){
   if(!target||!valid())return;
   unmap();panel=target;signature='';list.scrollTop=0;update(getGame());
@@ -46,6 +48,7 @@ function inventory(getGame,act,unmap){
  function choose(k){
   if(!valid()||!panel)return;
   if(!isBag())return take(k);
+  if((discard||k.startsWith('ammo'))&&!k.startsWith('gun')){act('discard',k);return}
   if(k.startsWith('gun'))act('swap',Number(k.slice(3)));
   else if(k==='vest')act('plate');
   else act('heal',D.aid.findIndex(a=>a.id===k));
@@ -59,7 +62,7 @@ function inventory(getGame,act,unmap){
  function drawSlots(g){
   const m=g.me;
   if(prevGame!==g){prevGame=g;quick=m.slots.slice(0,2);close()}
-  if(!quick.includes(m.wep))quick[activeIndex]=m.wep;
+  quick=m.slots.slice(0,2);
   activeIndex=quick.indexOf(m.wep);
   for(let i=0;i<2;i++){
     const n=quick[i],button=$('slot'+i),gun=D.weapons[n],active=n===m.wep;
@@ -75,12 +78,12 @@ function inventory(getGame,act,unmap){
   }
  }
  function update(g){
-  if(g.state!=='live'||!g.me.alive){near=[];close();open.hidden=true;return}
+  if(g.state!=='live'||g.me.air||!g.me.alive){near=[];close();open.hidden=true;return}
   drawSlots(g);
   near=g.nearby();
   if(panel&&!isBag()&&!near.includes(panel))close();
   const m=g.me,first=near[0];
-  open.hidden=!first||!!panel;
+  open.hidden=!first||!!panel||m.ads||m.zoom>.18;
   if(!open.hidden){
    const title=boxName(g,first)+' · '+Math.ceil(D.dist(m,first))+' '+t('m');
    if(lastPrompt!==title){open.querySelector('small').textContent=title;lastPrompt=title}
@@ -89,27 +92,30 @@ function inventory(getGame,act,unmap){
   if($('bag').getAttribute('aria-pressed')!==String(isBag()))$('bag').setAttribute('aria-pressed',isBag());
   if(!panel)return;
   const own=isBag();
-  const entries=own?[...m.slots.map(n=>['gun'+n,1]),...D.aid.map((a,i)=>[a.id,m.stock[i]]),['vest',m.plates]]:Object.entries(panel.items);
-  const stamp=JSON.stringify([own?'bag':g.map.pickups.indexOf(panel),entries,near.length,m.slots,m.wep,own?m.loaded:null,own?m.reserve:null]);
+  const entries=own?[...m.slots.map(n=>['gun'+n,1]),...D.aid.map((a,i)=>[a.id,m.stock[i]]),['vest',m.plates],...m.reserve.flatMap((v,i)=>v?[['ammo'+i,v]]:[])]:Object.entries(panel.items);
+  const stamp=JSON.stringify([discard,m.bag,D.load(m),m.scopes,own?'bag':g.map.pickups.indexOf(panel),entries,near.length,m.slots,m.wep,own?m.loaded:null,own?m.reserve:null]);
   if(stamp===signature)return;
   signature=stamp;
   inv.hidden=false;$('takeall').hidden=own;$('nextbox').hidden=own||near.length<2;
   inv.querySelector('header use').setAttribute('href',own?'#packicon':'#caseicon');
   $('invname').textContent=own?t('Backpack'):boxName(g,panel);
-  $('invmeta').textContent=own?t('{0} weapons · Tap to use',m.slots.length):(panel.k==='pack'?g.actors[panel.owner].name+' · ':'')+t(entries.length===1?'{0} item':'{0} items',entries.length);
+  $('invmeta').textContent=(!own&&panel.k==='pack'?g.actors[panel.owner].name+' · ':'')+'Lv.'+m.bag+' · '+D.load(m)+' / '+D.capacity(m);
+  $('loadbar').firstElementChild.style.width=D.load(m)/D.capacity(m)*100+'%';
+  $('dropitems').hidden=!own;$('dropitems').textContent=t(discard?'Use':'Drop');$('dropitems').classList.toggle('on',discard);
   const scroll=list.scrollTop;
   list.replaceChildren();
   for(const [k,qty] of entries){
    const [name,detail,image,color]=itemInfo(k,qty,m,own);
    const b=document.createElement('button');
-   b.className='item';b.disabled=!qty;b.style.setProperty('--tint',color);
+   b.className='item';b.disabled=!qty||own&&discard&&k.startsWith('gun')||k.startsWith('bag')&&Number(k.slice(3))<=m.bag||k.startsWith('scope')&&m.scopes.includes(Number(k.slice(5)));b.style.setProperty('--tint',color);
    b.classList.toggle('inhand',own&&k==='gun'+m.wep);
    b.innerHTML='<span>'+image+'</span><div><strong></strong><small></small></div>';
-   b.querySelector('strong').textContent=name;b.querySelector('small').textContent=detail;
+   b.querySelector('strong').textContent=name;b.querySelector('small').textContent=discard&&!k.startsWith('gun')?t('Drop')+' · '+qty:detail;
    b.onclick=()=>choose(k);list.appendChild(b);
   }
   list.scrollTop=scroll;
  }
+ $('dropitems').onclick=()=>{discard=!discard;signature=''};
  $('bag').onclick=bag;$('openloot').onclick=crate;
  $('takeall').onclick=()=>take('all');$('closebag').onclick=close;
  $('nextbox').onclick=()=>show(near[(near.indexOf(panel)+1)%near.length]);

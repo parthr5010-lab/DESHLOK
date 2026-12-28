@@ -2,13 +2,22 @@
 'use strict';
 const {Island,PI,TAU,cos,sin,atan,len,dist,clamp,rng,angle}=D;
 const weapons=[
- {name:'RANGER',type:'AR',cap:30,delay:.119,reload:1.74,damage:25,range:86,kick:.009,zoom:.5,color:'#ffb344',desc:'Balanced automatic rifle'},
- {name:'SWIFT',type:'SMG',cap:36,delay:.075,reload:1.37,damage:18,range:43,kick:.006,zoom:.38,color:'#66e8c5',desc:'Fast bursts at close range'},
- {name:'FALCON',type:'DMR',cap:14,delay:.30,reload:1.85,damage:52,range:115,kick:.021,zoom:.65,color:'#c79cff',desc:'Precision at long range'},
+ {name:'RANGER',type:'AR',cap:30,delay:.119,reload:1.74,damage:25,range:220,kick:.009,zoom:.5,color:'#ffb344',desc:'Balanced automatic rifle'},
+ {name:'SWIFT',type:'SMG',cap:36,delay:.075,reload:1.37,damage:18,range:82,kick:.006,zoom:.38,color:'#66e8c5',desc:'Fast bursts at close range'},
+ {name:'FALCON',type:'DMR',cap:14,delay:.30,reload:1.85,damage:52,range:340,kick:.021,zoom:.65,color:'#c79cff',desc:'Precision at long range'},
  {name:'BREACH',type:'SG',cap:6,delay:.67,reload:2.3,damage:96,range:26,kick:.054,zoom:.31,color:'#ff8052',desc:'Wide spread up close'},
- {name:'BISON',type:'LMG',cap:70,delay:.137,reload:3.15,damage:31,range:72,kick:.017,zoom:.43,color:'#dbdf88',desc:'Heavy, sustained fire'},
- {name:'NOVA',type:'SR',cap:5,delay:1.08,reload:2.65,damage:98,range:155,kick:.086,zoom:.81,color:'#85d5ff',desc:'Bolt action with a deep zoom'}
+ {name:'BISON',type:'LMG',cap:70,delay:.137,reload:3.15,damage:31,range:180,kick:.017,zoom:.43,color:'#dbdf88',desc:'Heavy, sustained fire'},
+ {name:'NOVA',type:'SR',cap:5,delay:1.08,reload:2.65,damage:98,range:480,kick:.086,zoom:.81,color:'#85d5ff',desc:'Bolt action with a deep zoom'}
 ];
+for(const [i,name,cap,delay,damage,range,kick,color] of [
+ [0,'EMBER',32,.127,31,245,.012,'#e78354'],[0,'LYNX',25,.098,22,175,.008,'#97c15b'],
+ [1,'PULSE',25,.064,16,61,.006,'#ffbb2c'],[1,'GHOST',48,.088,20,75,.007,'#64c8cb'],
+ [5,'CEDAR',7,.88,86,410,.06,'#c29375'],[5,'POLAR',8,1.3,109,530,.089,'#bcd9ec']
+])weapons.push({...weapons[i],name,cap,delay,damage,range,kick,color,base:i});
+const maxZoom=w=>({SMG:2,SG:2,AR:4,LMG:4,DMR:8,SR:8})[w.type];
+const healthMass=[20,3,8],mass=n=>({SMG:1,AR:2,LMG:2,DMR:3,SR:5,SG:4})[weapons[n].type];
+const load=m=>m.reserve.reduce((s,n,i)=>s+n*mass(i),0)+m.plates*2+m.stock.reduce((s,n,i)=>s+n*healthMass[i],0);
+const capacity=m=>[0,340,510,690][m.bag];
 const aid=[
  {id:'med',name:'Medkit',time:3.6,limit:100,heal:100,hot:'E'},
  {id:'band',name:'Bandage',time:1.35,limit:75,heal:18,hot:'B'},
@@ -17,11 +26,11 @@ const aid=[
 const names=['Ace','Blaze','Echo','Storm','Flint','Crow','Comet','Mako','Ember','Dust','Kestrel','Wasp','Argo','Orca','Strix','Dusk'];
 const slot=(x,n=weapons.length)=>Number.isInteger(x)&&x>=0&&x<n?x:0;
 // A crate has one shared stock list. Its map index stays fixed through the round.
-const lootTypes=['med','band','boost','vest',...weapons.flatMap((_,n)=>['gun'+n,'ammo'+n])];
+const lootTypes=['bag1','bag2','bag3','scope2','scope4','scope6','scope8','med','band','boost','vest',...weapons.flatMap((_,n)=>['gun'+n,'ammo'+n])];
 function supply(guns,rare=false){
  const items={};
  for(const n of new Set(guns)){items['gun'+n]=weapons[n].cap+1;items['ammo'+n]=weapons[n].cap*(rare?3:2)}
- return {...items,med:rare?2:1,band:rare?5:3,boost:rare?2:1,vest:rare?60:30};
+ return {['bag'+(rare?3:2)]:1,['scope'+(rare?8:[2,4,6][guns[0]%3])]:1,...items,med:rare?2:1,band:rare?5:3,boost:rare?2:1,vest:rare?60:30};
 }
 function spoils(a){
  const items={};
@@ -32,46 +41,42 @@ function spoils(a){
  }
  for(let n=0;n<a.reserve.length;n++)if(a.reserve[n])items['ammo'+n]=a.reserve[n];
  for(let i=0;i<aid.length;i++)if(a.stock[i])items[aid[i].id]=a.stock[i];
+ items['bag'+a.bag]=1;for(const scope of a.scopes)if(scope>1)items['scope'+scope]=1;
  const plates=Math.ceil(a.armor)+a.plates;
  if(plates)items.vest=plates;
- return {x:a.x,z:a.z,k:'pack',live:true,owner:a.i,items,changed:true};
+ return {x:a.x,z:a.z,k:'pack',extra:true,live:true,owner:a.i,items,changed:true};
 }
 function stockMap(map){
  let n=0;
- for(const o of map.pickups)if(o.k==='crate')o.items=supply([5,(n++ + map.id)%5],true);
- for(const block of map.blocks)if(block.kind==='crate'){
-  map.pickups.push({x:block.x,z:block.z,h:block.h,k:'cache',live:true,items:supply([(n++ + map.id)%6])});
+ for(const o of map.pickups)if(o.k==='crate'||o.k==='case'){
+   const k=n++%weapons.length;
+   o.items=supply(o.k==='crate'?[5+(k%2)*6,k]:[k,(k+5)%weapons.length],o.k==='crate');
  }
- const used=[];
- for(let i=0;i<4;i++){
-   const a=map.spawn[i],angle=i?atan(-a.x,-a.z):0;
-   const target=map.near(a.x+sin(angle)*2.3+cos(angle)*1.8,a.z+cos(angle)*2.3-sin(angle)*1.8,.92);
-   if(used.some(b=>dist(b,target)<2.2))continue;
-   used.push(target);
-   map.pickups.push({...target,k:'case',live:true,items:supply([(2+i+map.id)%6,(3+i+map.id)%6])});
- }
+ for(const b of map.blocks)if(b.kind==='crate')map.pickups.push({x:b.x,z:b.z,h:b.h,k:'cache',live:true,items:supply([n++%weapons.length])});
 }
 function soldier(p,i,g){
- const human=i<g.humans,gun=human?slot(g.guns[i]):i%6;
- return {...p,i,human,name:names[i],team:g.squad?i>>2:i,place:0,killer:'',touch:g.touches[i]??g.touch,
+ const human=i<g.humans,gun=human?slot(g.guns[i]):i%weapons.length;
+ const zoom=weapons[gun].type==='SR'||weapons[gun].type==='DMR'?4:2;
+ return {...p,i,human,air:3,leg:1,pin:null,target:null,guide:false,grace:0,
+   bag:human?1:2+i%2,scopes:human?[1,2,...(zoom===4?[4]:[])]:[1,2,4,6,...(i%3?[8]:[])],
+   lens:weapons.map((w,n)=>n===gun?zoom:1),name:names[i],team:g.squad?i>>2:i,place:0,killer:'',touch:g.touches[i]??g.touch,
    y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:human?100:85,armor:!human&&i%3===0?18:0,
    stride:0,move:0,think:0,aim:null,next:0,fire:0,side:g.r()>.5?1:-1,steer:0,frustrated:0,
    hit:0,goal:null,alive:true,frags:0,alert:0,seen:0,damage:0,
    pitch:-.055,ads:false,zoom:0,kick:0,red:0,source:0,pip:0,reward:0,danger:0,
-   wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(human?4:2):0),
+   wep:gun,slots:[gun,gun===1?0:1],loaded:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap:0),reserve:weapons.map((w,n)=>n===gun||n===(gun===1?0:1)?w.cap*(human?(n===4?1:2):2):0),
    crouch:false,duck:0,plates:human?0:15,healing:0,supply:0,stock:human?[2,5,2]:[1,2+i%4,1],boost:0,reloading:0,lastFoot:0};
 }
 class Match{
- constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0}={}){
-  this.map=new Island(slot(map,3),squad);stockMap(this.map);this.r=rng(seed);this.touch=touch;
+ constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false}={}){
+  this.map=new Island(slot(map,3),squad,km,night);stockMap(this.map);this.r=rng(seed);this.touch=touch;
   this.squad=squad;this.guns=guns;this.touches=touches;this.humans=guns.length;this.index=me;
   this.actors=this.map.spawn.map((p,i)=>soldier(p,i,this));this.me=this.actors[me];
-  this.state='landing';this.drop=4.4;this.clock=0;this.left=16;
+  this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=16;
   this.events=[];this.traces=[];this.floating=[];
-  this.zones=[{x:0,z:0,r:90,t:0},{x:0,z:0,r:90,t:16},{x:4,z:1,r:57,t:51},
-    {x:4,z:1,r:57,t:62},{x:1,z:4,r:32,t:92},{x:1,z:4,r:32,t:100},{x:.2,z:2,r:13,t:128},{x:0,z:0,r:3,t:153},{x:0,z:0,r:0,t:168}];
-  this.zone={x:0,z:0,r:90};this.phase=1;this.until=16;this.closing=false;
-  this.updateDrop();
+  this.zone={x:0,z:0,r:this.map.edge*1.43};this.phase=1;this.until=44;this.closing=false;
+  const f=this.flight;
+  for(const a of this.actors)Object.assign(a,{x:f.x,y:f.y,z:f.z,yaw:f.yaw+.32,pitch:-.02});
  }
  get view(){
   const m=this.me;
@@ -82,31 +87,107 @@ class Match{
  with(i,fn){const prev=this.me;this.me=this.actors[i];try{return fn()}finally{this.me=prev}}
  event(type,data={},to=this.me.i){this.events.push({type,...data,to})}
  tell(text,detail=''){this.event('notice',{text,detail})}
- updateDrop(){
-   const v=this.drop/4.4;
-   for(const a of this.actors)a.y=(32+4*Math.sin(a.i*8))*Math.pow(v,1.2);
+ get flight(){
+   const span=this.map.km===4?48:32,t=this.skyTime/span,leg=Math.floor(t),dir=leg%2?-1:1;
+   const z=this.map.size*.86*(t-leg-.5)*dir;
+   return {x:z*.55,z,y:this.map.km===4?870:570,yaw:atan(.55*dir,dir),dir,span};
  }
- land(){
-  if(this.state!=='landing')return;
-  this.drop=0;this.updateDrop();this.state='live';
-  for(const a of this.actors){this.map.move(a,0,0);a.next=1.9+this.r()*2}
-  this.event('notice',{text:'Touchdown',detail:'Open nearby crates to choose your loot'},-1);
-  this.event('land',{},-1);
+ mark(p){
+   const a=this.me;
+   if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return;
+   a.pin=this.map.near(p[0],p[1],1);
+   if(a.air&&a.air<3){a.target=a.pin;a.guide=true;a.yaw=atan(a.pin.x-a.x,a.pin.z-a.z)}
+   this.event('voice',{line:1});
+ }
+ exit(){
+   const a=this.me;
+   if(a.air===2){a.air=1;this.event('chute');return}
+   if(a.air!==3)return;
+   const f=this.flight;
+   a.air=2;a.yaw=f.yaw;a.pitch=-.045;a.guide=true;
+   // A jump without a marker heads for a nearby town along the flight path.
+   if(!a.pin){
+    const u=f.x+sin(f.yaw)*230,v=f.z+cos(f.yaw)*230;
+    let best=Infinity;
+    for(const [,x,z] of this.map.places){
+     const d=len(x-u,z-v);
+     if(d<best){best=d;a.pin=this.map.near(x,z,1.2)}
+    }
+   }
+   a.target=a.pin;
+   a.yaw=atan(a.pin.x-a.x,a.pin.z-a.z);
+   this.event('exit');
+   if(!this.started){
+    this.started=true;
+    const t=a.target,edge=this.map.edge,scale=this.map.km/2;
+    const x=t.x*.70,z=t.z*.70;
+    const init=edge*1.43;
+    const first=scale===2?198:118;
+    this.zones=[[0,0,init,0],[0,0,init,44],[x,z,370*scale,first],[x,z,370*scale,first+20],
+      [x+45,z-30,128,first+95*scale],[x+45,z-30,128,first+110*scale],
+      [x+16,z-18,42,first+110*scale+52],[x+10,z-12,12,first+110*scale+88],[x+10,z-12,0,first+110*scale+118]]
+      .map(([x,z,r,t])=>({x,z,r,t}));
+    this.endTime=this.zones.at(-1).t;
+    for(const b of this.actors)if(!b.human){
+     const ally=b.team===a.team,ang=this.r()*TAU,rad=ally?5+b.i*2:b.i<6?50+this.r()*60:130+this.r()*Math.min(620,this.map.edge*.5);
+     b.target=this.map.near(t.x+sin(ang)*rad,t.z+cos(ang)*rad,1.2);
+     b.guide=true;b.air=2;b.yaw=atan(b.target.x-b.x,b.target.z-b.z);b.pitch=-.07;
+    }
+   }
+   for(const b of this.actors)if(!b.human&&b.team===a.team&&b.air){
+    b.target=this.map.near(a.target.x+cos(b.i*2)*8,a.target.z+sin(b.i*2)*8,1.3);
+   }
+ }
+ descend(a,dt,vx=0,vz=0,predict=false){
+   if(a.air===3){
+    const f=this.flight;
+    if(a.leg!==f.dir){a.leg=f.dir;a.yaw=f.yaw+.32}
+    a.x=f.x;a.z=f.z;a.y=f.y;return;
+   }
+   const steer=len(vx,vz);
+   if(steer>.14)a.guide=false;
+   const to=a.target||a,d=dist(a,to),open=a.air===1;
+   const glide=open?32:85,down=open?(a.y>115?21:12):54;
+   let fall=down;
+   if(a.guide&&d>.12){
+    const seconds=open?a.y/down:Math.max(0,(a.y-100)/down)+Math.min(100,a.y)/12;
+    const fly=open?glide:Math.min(glide,Math.max(0,(d-180)/Math.max(.5,seconds-8))+4);
+    const step=Math.min(d,dt*Math.min(fly,d/Math.max(.1,seconds)*(open?1.27:1.6)));
+    a.x+=(to.x-a.x)/d*step;a.z+=(to.z-a.z)/d*step;
+    if(!open&&d>glide*Math.max(0,a.y-100)/down+215)fall=Math.max(3,(a.y-100)*glide/Math.max(d-170,1));
+    if(open&&d>seconds*glide*.89)fall=Math.max(1.5,a.y*glide*.9/Math.max(1,d));
+    if(!a.human)a.yaw=atan(to.x-a.x,to.z-a.z);
+   }else if(!a.guide){
+    a.x+=vx*dt*glide;a.z+=vz*dt*glide;
+   }
+   const e=this.map.edge-1;
+   a.x=clamp(a.x,-e,e);a.z=clamp(a.z,-e,e);a.y=Math.max(0,a.y-dt*fall);a.vy=-fall;
+   if(a.air===2&&a.y<100){a.air=1;if(!predict&&a.human)this.event('chute',{},a.i)}
+   if(a.y>0||predict)return;
+   Object.assign(a,this.map.near(a.x,a.z,1.15),{air:0,y:0,vy:0,pitch:-.06,next:2+this.r()*2,grace:3.5});
+   if(a.human){
+    if(!this.map.pickups.some(o=>o.live&&o.items&&dist(o,a)<3)){
+     const p=this.map.near(a.x+sin(a.yaw)*2.35+cos(a.yaw),a.z+cos(a.yaw)*2.35-sin(a.yaw),.8);
+     if(dist(a,p)<3.55&&this.map.clear(a,{...p,y:0}))this.map.pickups.push({...p,k:'case',owner:a.i,extra:true,live:true,items:supply([a.wep,(a.wep+2)%weapons.length]),changed:true});
+    }
+    this.event('notice',{text:'Touchdown',detail:'Open nearby crates to choose your loot'},a.i);
+    this.event('land',{},a.i);
+   }
  }
  camera(){
-  const m=this.view,c=cos(m.yaw),s=sin(m.yaw),drop=this.drop/4.4;
-  const p=m.pitch+m.kick-drop*.43,cs=cos(p),sn=sin(p);
-  const eye=m.y+1.56-.53*m.duck+(1-m.zoom)*.42+sin(m.stride*2)*m.move*.028+drop*2;
-  const back=(1-m.zoom)*3.42-.06+drop*7, side=(1-m.zoom)*.73;
+  const m=this.view,c=cos(m.yaw),s=sin(m.yaw),air=m.air===3,diving=m.air===2,chute=m.air===1;
+  const p=m.pitch+m.kick-(air?.48:diving?.80:chute?.39:0),cs=cos(p),sn=sin(p);
+  const eye=m.y+(air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(1-m.zoom)*.42+sin(m.stride*2)*m.move*.028);
+  const back=air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=m.air?0:(1-m.zoom)*.73;
   const dx=-s*cs*back+c*side,dz=-c*cs*back-s*side,dy=-sn*back;
   let t=1;
-  if(this.drop===0){
+  if(!m.air){
     t=clamp(this.map.cast(m.x,eye,m.z,dx,dy,dz,1)-.065,0,1);
     for(const h of this.map.buildings)if(Math.abs(m.x-h.x)<h.w*.5&&Math.abs(m.z-h.z)<h.d*.5&&dy>0)t=Math.min(t,(3.18-eye)/dy);
     if(eye+dy*t<.32)t=(eye-.32)/-dy;
   }
-  return {x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:1.19-weapons[m.wep].zoom*m.zoom+.04*drop,
-    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:this.map.info.fog,map:this.map.id};
+  return {x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,m.lens[m.wep])-1)*m.zoom)),night:this.map.night,alt:m.y,
+    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:this.map.night?0x173957:this.map.info.fog,map:this.map.id};
  }
  look(dx,dy){const m=this.me;if(!m.alive)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
  findTarget(cam=this.camera(),extra=0){
@@ -114,12 +195,12 @@ class Match{
   if(!m.alive)return null;
   let best=null,rank=Infinity;
   for(const b of this.actors){
-    if(b.team===m.team||!b.alive)continue;
+    if(b.air||b.team===m.team||!b.alive)continue;
     const x=b.x-cam.x,y=b.y+1.07-.46*b.duck-cam.y,z=b.z-cam.z;
     const f=x*cam.fx+y*cam.fy+z*cam.fz;
     if(f<.2||f>this.gun.range+3)continue;
     const off=x*cam.rx+z*cam.rz,up=x*cam.ux+y*cam.uy+z*cam.uz;
-    const grace=f*((m.touch?.038:.015)+extra+(m.wep===3?.078:0))*(1-.36*m.zoom);
+    const grace=f*((m.touch?.038:.015)+extra+(m.wep===3?.078:0))/(1+(m.lens[m.wep]-.5)*m.zoom);
     if(Math.abs(off)>.43+grace||Math.abs(up)>.93-.23*b.duck+grace)continue;
     // A player in the reticle blocks a more distant aim-assist candidate.
     const direct=Math.abs(off)<.37&&Math.abs(up)<.84-.20*b.duck;
@@ -131,7 +212,7 @@ class Match{
  }
  shoot(){
    const m=this.me,g=this.gun;
-   if(!m.alive||this.state!=='live'||m.fire>0||m.reloading>0||m.healing>0)return;
+   if(!m.alive||m.air||this.state!=='live'||m.fire>0||m.reloading>0||m.healing>0)return;
    if(m.loaded[m.wep]===0){this.reload();return}
    m.loaded[m.wep]--;m.fire=g.delay;m.seen=1;
    const cam=this.camera(),hit=this.findTarget(cam);
@@ -139,7 +220,7 @@ class Match{
    let to={x:cam.x+cam.fx*limit,y:cam.y+cam.fy*limit,z:cam.z+cam.fz*limit};
    if(hit){
     const {b,f,off,up}=hit,head=up<-.4&&up>-.91&&Math.abs(off)<.365;
-    const attenuation=m.wep===3?clamp(1.4-f*.044,.2,1):m.wep===1&&f>26?.7:1;
+    const attenuation=m.wep===3?clamp(1.4-f*.044,.2,1):g.type==='SMG'&&f>42?.7:1;
     const damage=Math.round(g.damage*(head?1.68:1)*attenuation);
     this.hurt(b,damage,m);m.pip=.124;
     this.floating.push({x:b.x,y:b.y+1.97,z:b.z,t:.56,n:damage,head,owner:m.i});
@@ -153,10 +234,11 @@ class Match{
    for(const m of this.actors)if(m.human&&m!==a&&dist(a,m)<50)this.event('enemy',{d:dist(a,m)},m.i);
  }
  hurt(a,amount,attacker){
-   if(!a.alive||this.state!=='live'||(attacker&&attacker.team===a.team))return;
+   if(!a.alive||a.air||this.state!=='live'||(attacker&&attacker.team===a.team))return;
    if(attacker){
     const blocked=Math.min(a.armor,.61*amount);a.armor-=blocked;amount-=blocked;a.hit=.13;
     if(a.human){
+     if(a.hp>30&&a.hp-amount<=30)this.event('voice',{line:8},a.i);
      a.red=.37;a.source=atan(attacker.x-a.x,attacker.z-a.z);this.event('hurt',{},a.i);
     }else if(attacker.alive){a.aim=attacker;a.alert=3.8;a.think=0}
     attacker.damage+=Math.min(a.hp,amount);
@@ -181,7 +263,7 @@ class Match{
  }
  reload(){
    const m=this.me;
-   if(this.state!=='live'||!m.alive||m.healing||m.reloading||m.loaded[m.wep]===this.gun.cap)return;
+   if(m.air||this.state!=='live'||!m.alive||m.healing||m.reloading||m.loaded[m.wep]===this.gun.cap)return;
    if(!m.reserve[m.wep]){
      if(!m.loaded[m.wep]&&!m.fire){
        const spare=m.slots.find(n=>m.loaded[n]||m.reserve[n]);
@@ -194,7 +276,7 @@ class Match{
  }
  swap(w){
    const m=this.me;
-   if(this.state!=='live'||!m.alive)return;
+   if(m.air||this.state!=='live'||!m.alive)return;
    m.healing=m.reloading=0;
    const cur=m.slots.indexOf(m.wep);
    m.wep=m.slots.includes(w)?w:m.slots[(cur+1)%m.slots.length];m.fire=.2;
@@ -202,7 +284,7 @@ class Match{
  }
  heal(k=0){
    const m=this.me,s=aid[k];
-   if(!s||!m.alive||this.state!=='live'||m.healing)return;
+   if(!s||!m.alive||m.air||this.state!=='live'||m.healing)return;
    if(k!==2&&m.hp>=s.limit-.05){this.tell(k?'Bandage limit · 75 HP':'Health full');return}
    if(k===2&&m.boost>0){this.tell('Energy active');return}
    if(!m.stock[k]){this.tell('No '+s.name.toLowerCase()+' left','Look for supplies');return}
@@ -210,10 +292,10 @@ class Match{
  }
  jump(){let m=this.me;if(this.state==='live'&&m.alive&&m.y<.01){m.crouch=false;m.vy=5.88}}
  crouch(){if(this.state==='live'&&this.me.alive&&this.me.y<.01)this.me.crouch=!this.me.crouch}
- aim(){let m=this.me;if(this.state==='live'&&m.alive&&!m.healing)m.ads=!m.ads}
+ aim(){let m=this.me;if(!m.air&&this.state==='live'&&m.alive&&!m.healing)m.ads=!m.ads}
  canLoot(o){
    const m=this.me;
-   if(!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
+   if(m.air||!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
    let x=o.x-m.x,z=o.z-m.z;
    if(o.k==='cache'){
      x-=clamp(x,-.81,.81);z-=clamp(z,-.81,.81);
@@ -224,43 +306,81 @@ class Match{
  nearby(){
    return this.map.pickups.filter(o=>this.canLoot(o)).sort((a,b)=>dist(this.me,a)-dist(this.me,b));
  }
+ optic(value){
+   const a=this.me;
+   if(!a.air&&a.scopes.includes(value)&&value<=maxZoom(this.gun)){a.lens[a.wep]=value;this.event('change')}
+ }
+ discard(key){
+   const a=this.me;
+   if(a.air||a.healing||a.reloading||!lootTypes.includes(key))return;
+   let n=0;
+   if(key.startsWith('ammo')){
+    const i=Number(key.slice(4));n=Math.min(a.reserve[i],weapons[i].cap);a.reserve[i]-=n;
+   }else if(key==='vest'){n=a.plates;a.plates=0}
+   else{const i=aid.findIndex(s=>s.id===key);if(i>=0&&a.stock[i]){n=1;a.stock[i]--}}
+   if(n){
+     let o=this.map.pickups.find(b=>b.extra&&b.owner===a.i&&b.k==='case'&&this.canLoot(b));
+     if(!o){o={x:a.x,z:a.z,k:'case',owner:a.i,extra:true,live:true,items:{}};this.map.pickups.push(o)}
+     o.items[key]=(o.items[key]||0)+n;o.changed=true;this.event('pickup');
+   }
+ }
  take(request){
    if(!Array.isArray(request)||!Number.isInteger(request[0]))return;
    const [index,key]=request,o=this.map.pickups[index],m=this.me;
    if(!this.canLoot(o)||!(key==='all'||lootTypes.includes(key)))return;
-   const names=[];let equip;
-   for(const k of Object.keys(o.items)){
-     if(key!=='all'&&key!==k)continue;
-     const q=o.items[k];
-     if(!q)continue;
-     if(k.startsWith('gun')){
-       const n=Number(k.slice(3)),w=weapons[n];
-       if(!m.slots.includes(n)){
-         m.slots.push(n);m.loaded[n]=q-1;if(key!=='all')equip=n;
-         names.push(w.name+' '+w.type);
-       }else{
-         m.reserve[n]+=q-1;names.push(w.name+' · spare rounds');
-       }
-     }else if(k.startsWith('ammo')){
-       const n=Number(k.slice(4));
-       m.reserve[n]+=q;names.push(weapons[n].type+' ammo +'+q);
-     }else if(k==='vest'){
-       const gain=Math.min(q,Math.ceil(60-m.armor));
-       m.armor=Math.min(60,m.armor+gain);m.plates+=q-gain;names.push('Armor +'+q);
-     }else{
-       const i=aid.findIndex(s=>s.id===k);if(i<0)continue;
-       m.stock[i]+=q;names.push(aid[i].name+' +'+q);
-     }
-     delete o.items[k];
+   const names=[];let equip,full=false;
+   const list=Object.keys(o.items).sort((a,b)=>Number(b.startsWith('bag'))-Number(a.startsWith('bag')));
+   for(const k of list){
+    if(key!=='all'&&key!==k)continue;
+    let q=o.items[k],n=Number(k.replace(/^\D+/,''));if(!q)continue;
+    const room=()=>Math.max(0,capacity(m)-load(m));
+    const fit=(mass)=>Math.min(q,Math.floor(room()/mass));
+    if(k.startsWith('bag')){
+      if(n<=m.bag)continue;
+      o.items['bag'+m.bag]=1;m.bag=n;names.push('Backpack');q=0;
+    }else if(k.startsWith('scope')){
+      if(m.scopes.includes(n))continue;
+      m.scopes.push(n);m.scopes.sort((a,b)=>a-b);names.push(n+'×');q=0;
+      if(n<=maxZoom(this.gun))this.optic(n);
+    }else if(k.startsWith('gun')){
+      const w=weapons[n];
+      if(!m.slots.includes(n)){
+        if(key==='all')continue;
+        const old=m.wep;
+        o.items['gun'+old]=m.loaded[old]+1;
+        m.slots[m.slots.indexOf(old)]=n;m.loaded[n]=q-1;m.loaded[old]=0;
+        m.lens[n]=m.scopes.filter(s=>s<=maxZoom(w)).at(-1);
+        equip=n;names.push(w.name+' '+w.type);q=0;
+      }else if(q>1){
+        const rounds=Math.min(q-1,fit(mass(n)));m.reserve[n]+=rounds;
+        if(rounds)names.push(w.name+' · spare rounds');
+        q-=rounds;if(q>1)full=true;
+      }
+    }else if(k.startsWith('ammo')){
+      const take=fit(mass(n));m.reserve[n]+=take;q-=take;
+      if(take)names.push(weapons[n].type+' ammo +'+take);
+      if(q)full=true;
+    }else if(k==='vest'){
+      const gain=Math.min(q,Math.ceil(60-m.armor));m.armor=Math.min(60,m.armor+gain);q-=gain;
+      const take=fit(2);m.plates+=take;q-=take;
+      if(take+gain)names.push('Armor +'+(take+gain));if(q)full=true;
+    }else{
+      const i=aid.findIndex(s=>s.id===k);if(i<0)continue;
+      const take=fit(healthMass[i]);m.stock[i]+=take;q-=take;
+      if(take)names.push(aid[i].name+' +'+take);if(q)full=true;
+    }
+    if(q)o.items[k]=q;else delete o.items[k];
    }
-   if(!names.length)return;
    o.live=Object.keys(o.items).length>0;o.changed=true;
    if(equip!==undefined)this.swap(equip);
-   this.event('pickup');this.tell(names.length===1?names[0]:'Collected '+names.length+' items',names.length>1?'Check your backpack':'');
+   if(names.length)this.event('pickup');
+   if(full){this.tell('Backpack full','Drop supplies or upgrade your bag');this.event('voice',{line:6})}
+   else if(names.length)this.tell(names.length===1?names[0]:'Collected '+names.length+' items',names.length>1?'Check your backpack':'');
+   else this.tell('Tap a gun to swap','Two weapon slots');
  }
  plate(){
    const m=this.me;
-   if(!m.alive||this.state!=='live')return;
+   if(!m.alive||m.air||this.state!=='live')return;
    const n=Math.min(m.plates,Math.ceil(60-m.armor));
    if(!n){this.tell(m.plates?'Armor full':'No spare armor');return}
    m.armor=Math.min(60,m.armor+n);m.plates-=n;this.event('pickup');this.tell('Armor +'+n);
@@ -269,19 +389,15 @@ class Match{
    if(!item.live||item.items)return;
    const m=this.me,k=item.k;
    if(k==='vest'){
-     if(m.armor>=59)return;
-     const gain=Math.ceil(Math.min(60-m.armor,40));m.armor=Math.min(60,m.armor+40);this.tell('Armor +'+gain);
-   }else if(['med','band','boost'].includes(k)){
-     const idx=aid.findIndex(a=>a.id===k),n=idx===1?3:1;
-     m.stock[idx]+=n;this.tell(aid[idx].name+' +'+n);
-   }else if(k.startsWith('gun')){
-     const n=Number(k.slice(3)),w=weapons[n],found=!m.slots.includes(n);
-     if(found){m.slots.push(n);m.loaded[n]=w.cap}
-     m.reserve[n]+=2*w.cap;
-     this.tell(w.name+' '+w.type,found?'Added to backpack':'Ammo +'+w.cap*2);
+    if(m.armor>=59)return;
+    const gain=Math.ceil(Math.min(60-m.armor,40));m.armor=Math.min(60,m.armor+40);this.tell('Armor +'+gain);
+   }else if(k==='ammo'){
+    const n=m.wep,c=Math.min(this.gun.cap*2,Math.floor((capacity(m)-load(m))/mass(n)));if(!c)return;
+    m.reserve[n]+=c;this.tell('Ammo +'+c);
    }else{
-     for(const w of m.slots)m.reserve[w]+=weapons[w].cap*2;
-     this.tell('Ammo +2 mags');
+    const idx=aid.findIndex(a=>a.id===k),n=idx===1?3:1;
+    if(idx===-1||load(m)+n*healthMass[idx]>capacity(m))return;
+    m.stock[idx]+=n;this.tell(aid[idx].name+' +'+n);
    }
    item.live=false;this.event('pickup');
  }
@@ -297,18 +413,18 @@ class Match{
 
    for(const a of this.actors){
     a.danger=Math.max(0,dist(a,this.zone)-this.zone.r);
-    if(a.alive&&(a.danger>0||this.clock>168))this.hurt(a,(this.clock>168?35:this.clock>122?10:this.clock>60?6:3.5)*dt,null);
+    if(a.alive&&(a.danger>0||this.clock>this.endTime))this.hurt(a,(this.clock>this.endTime?35:this.zone.r<90?10:this.zone.r<300?5:1.2)*dt,null);
    }
  }
  bot(b,dt){
    const r=this.r;
    b.think-=dt;b.next-=dt;b.steer-=dt;b.alert-=dt;
-   if(b.aim&&!b.aim.alive)b.aim=null;
+   if(b.aim&&(!b.aim.alive||b.aim.air))b.aim=null;
    if(b.think<=0){
      b.think=.17+r()*.24;
      let target=null,best=1e4;
      for(const a of this.actors){
-       if(a.team===b.team||!a.alive)continue;
+       if(a.team===b.team||!a.alive||a.air||a.grace>0)continue;
        const d=dist(a,b);
        if(d>(this.clock<70?41:54)||d>best+12)continue;
        const weight=d*(a===b.aim&&b.alert>0?.42:1)*(a.human?1.16:1);
@@ -323,12 +439,13 @@ class Match{
      }
    }
    const a=b.aim;
-   const flee=dist(b,this.zone)>this.zone.r-3;
+   const dest=this.zones[this.phase+Number(!this.closing)]||this.zone;
+   const flee=dist(b,this.zone)>this.zone.r-6||!b.aim&&dist(b,dest)>dest.r*.86;
    const leader=this.squad&&this.actors.find(p=>p.alive&&p.team===b.team);
    const follow=leader&&leader!==b&&dist(leader,b)>8;
-   const target=flee?this.zone:a||(follow?leader:b.goal)||this.zone;
+   const target=flee?dest:a||(follow?leader:b.goal)||this.zone;
    let direction=atan(target.x-b.x,target.z-b.z);
-   let speed=flee?5.4:follow?6.4:3.15;
+   let speed=flee?8.7:follow?8.2:4.8;
    if(!a&&leader&&leader!==b&&!follow&&dist(b,leader)>4)speed=.8;
    if(a){
      const d=dist(a,b),ang=atan(a.x-b.x,a.z-b.z);
@@ -337,7 +454,7 @@ class Match{
        direction=ang+b.side*(d>22?.31:d<6?2.25:1.41);
        speed=d>22?3.15:1.56;
      }
-     if(b.next<=0&&Math.abs(angle(ang-b.yaw))<.35 && this.map.clear(b,a) && (!a.human||this.clock>4)){
+     if(b.next<=0&&Math.abs(angle(ang-b.yaw))<.35 && this.map.clear(b,a) && (!a.human||a.grace<=0)){
        b.next=.46+r()*.42;b.fire=.13;b.seen=.9;
        const player=a.human;
        const chance=clamp((player?.51:.73)-d*.009,.13,.83);
@@ -362,11 +479,7 @@ class Match{
    if(input.turn||input.tilt)this.look((input.turn||0)*dt*2.3,(input.tilt||0)*dt*1.38);
    const c=cos(m.yaw),s=sin(m.yaw);
    const vx=(forward*s+strafe*c)/mag,vz=(forward*c-strafe*s)/mag;
-   if(this.state==='landing'){
-     const x=m.x+vx*dt*6,z=m.z+vz*dt*6;
-     if(len(x,z)<81&&this.map.open(x,z,.75)&&!this.map.buildings.some(h=>Math.abs(x-h.x)<h.w/2+.34&&Math.abs(z-h.z)<h.d/2+.34)){m.x=x;m.z=z}
-     return;
-   }
+   if(m.air){this.descend(m,dt,vx,vz,predict);return}
    m.duck+=((m.crouch?1:0)-m.duck)*Math.min(1,dt*16);
    m.kick*=Math.exp(-16*dt);m.zoom+=((m.ads?1:0)-m.zoom)*Math.min(1,dt*17);
    m.red=Math.max(0,m.red-dt);m.pip=Math.max(0,m.pip-dt);m.reward=Math.max(0,m.reward-dt);
@@ -401,22 +514,20 @@ class Match{
  }
  step(dt,input={},inputs=[]){
    if(this.state==='over')return;
-   if(this.state==='landing'){
-    for(let i=0;i<this.humans;i++)if(this.actors[i].human)this.with(i,()=>this.drive(dt,i?inputs[i]:input));
-    this.drop=Math.max(0,this.drop-dt);this.updateDrop();if(!this.drop)this.land();return;
-   }
-   this.clock+=dt;this.updateRing(dt);if(this.state!=='live')return;
+   this.skyTime+=dt;
+   if(this.humans>1&&this.skyTime>=this.flight.span-.15)for(const a of this.actors)if(a.air===3)this.with(a.i,()=>this.exit());
+   if(this.started){this.clock+=dt;this.updateRing(dt);if(this.state!=='live')return}
    for(const a of this.actors){
     if(!a.alive)continue;
-    a.fire=Math.max(0,a.fire-dt);a.seen=Math.max(0,a.seen-dt);a.hit=Math.max(0,a.hit-dt);
+    a.grace=Math.max(0,a.grace-dt);a.fire=Math.max(0,a.fire-dt);a.seen=Math.max(0,a.seen-dt);a.hit=Math.max(0,a.hit-dt);
    }
    for(let i=0;i<this.humans&&this.state==='live';i++)if(this.actors[i].human)this.with(i,()=>this.drive(dt,i?inputs[i]:input));
-   for(const b of this.actors)if(!b.human&&b.alive&&this.state==='live')this.bot(b,dt);
+   for(const b of this.actors)if(!b.human&&b.alive&&this.state==='live'){if(b.air)this.descend(b,dt);else this.bot(b,dt)}
    this.fade(dt);
  }
  fade(dt){for(const list of [this.traces,this.floating])for(let i=list.length-1;i>=0;i--){list[i].t-=dt;if(list[i].t<=0)list.splice(i,1)}}
 }
 for(const prop of ['pitch','kick','zoom','ads','red','source','pip','reward','danger','wep','loaded','reserve','healing','reloading','place','damage'])
  Object.defineProperty(Match.prototype,prop,{get(){return this.me[prop]},set(v){this.me[prop]=v}});
-Object.assign(D,{weapons,Match,aid,slot,lootTypes});
+Object.assign(D,{weapons,Match,aid,slot,lootTypes,load,capacity,maxZoom});
 })(globalThis.Drop);

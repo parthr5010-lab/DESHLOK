@@ -2,39 +2,39 @@
 (function(D){
 'use strict';
 const {clamp,angle,slot}=D;
-const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='dropline-tide-v4-';
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='dropline-atlas-v5-';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),n=>alphabet[n%32]).join('');
 const finite=(n,limit=1)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,-limit,limit):0;
 const round=n=>Math.round(n*1000)/1000;
-const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck'];
-const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates'];
+const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck','air'];
+const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates','bag','lens','scopes','pin','target','guide','leg'];
 function snapshot(g,index,events){
  const m=g.actors[index];
- return {t:'world',clock:round(g.clock),drop:round(g.drop),zone:g.zone,closing:g.closing,until:g.until,state:g.state,
+ return {t:'world',clock:round(g.clock),skyTime:round(g.skyTime),started:g.started,zone:g.zone,closing:g.closing,until:g.until,state:g.state,
   actors:g.actors.map(a=>shared.map(k=>round(a[k]))),kit:privateKeys.map(k=>m[k]),
-  pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.k==='pack').map(p=>[round(p.x),round(p.z),p.owner]),
+  pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.extra).map(p=>[round(p.x),round(p.z),p.owner,p.k]),
   changes:g.map.pickups.flatMap((o,i)=>o.live&&o.changed?[[i,o.items]]:[]),
   traces:g.traces.slice(-16),floating:g.floating.filter(p=>p.owner===index),events};
 }
 function restore(g,p){
  if(!Array.isArray(p.actors)||p.actors.length!==16||!Array.isArray(p.kit)||!Array.isArray(p.events)||!['live','landing','over'].includes(p.state))throw Error('Bad frame');
- const m=g.me,prev={yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
- for(const key of ['clock','drop','zone','closing','until','state','traces','floating'])g[key]=p[key];
+ const m=g.me,prev={air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
+ for(const key of ['clock','skyTime','started','zone','closing','until','state','traces','floating'])g[key]=p[key];
  g.left=0;
  g.actors.forEach((a,n)=>{
    const values=p.actors[n];
    shared.forEach((k,i)=>a[k]=finite(values[i],5000));
    a.wep=slot(a.wep);a.alive=a.hp>0;if(a.alive)g.left++;
  });
- if(m.alive){
+ if(m.alive&&m.air===prev.air){
    // Smooth network corrections while keeping the local view under the player's thumb.
    if(Math.hypot(m.x-prev.x,m.z-prev.z)<2.7){m.x+=.56*(prev.x-m.x);m.z+=.56*(prev.z-m.z)}
    m.yaw=prev.yaw;m.pitch=prev.pitch;
  }
  privateKeys.forEach((k,i)=>m[k]=p.kit[i]);
  const n=p.pickups.length-p.bags.length;
- if(!Array.isArray(p.changes)||p.bags.length>16||n!==g.map.pickups.filter(o=>o.k!=='pack').length)throw Error('Bad crate list');
- for(const [i,[x,z,owner]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x:finite(x,90),z:finite(z,90),owner:slot(owner,16),k:'pack',items:{}});
+ if(!Array.isArray(p.changes)||p.bags.length>8192||n!==g.map.pickups.filter(o=>!o.extra).length)throw Error('Bad crate list');
+ for(const [i,[x,z,owner,k]] of p.bags.entries())if(!g.map.pickups[n+i])g.map.pickups.push({x:finite(x,g.map.edge),z:finite(z,g.map.edge),owner:slot(owner,16),k:k==='case'?'case':'pack',extra:true,items:{}});
  for(const [i,o] of g.map.pickups.entries())o.live=p.pickups[i]==='1';
  for(const [id,items] of p.changes){
    const o=g.map.pickups[id];if(!Number.isInteger(id)||!o?.items)throw Error('Unknown crate');
@@ -50,9 +50,14 @@ function restore(g,p){
 }
 function act(g,cmd,k){
  if(!g.me.alive)return;
- if(cmd==='take')g.take(k);
+ if(cmd==='exit')g.exit();
+ else if(cmd==='mark')g.mark(k);
+ else if(cmd==='optic')g.optic(k);
+ else if(cmd==='discard')g.discard(k);
+ else if(g.me.air)return;
+ else if(cmd==='take')g.take(k);
  else if(cmd==='heal')g.heal(slot(k,3));
- else if(cmd==='swap')g.swap(slot(k,6)===k?k:undefined);
+ else if(cmd==='swap')g.swap(slot(k)===k?k:undefined);
  else if(['jump','aim','reload','shoot','crouch','plate'].includes(cmd))g[cmd]();
 }
 class Room{
@@ -85,11 +90,11 @@ class Room{
     if(this.owner){this.cb.status('Room ready · Send the code to friends');this.roster()}
     else if(this.id<0){
      this.cb.status('Contacting the host…');
-     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:4}});
+     const link=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:5}});
      this.bind(link);
     }
    });
-   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=3||link.metadata?.v!==4)link.close();else this.bind(link)});
+   peer.on('connection',link=>{if(!this.owner||this.started||this.peers.length>=3||link.metadata?.v!==5)link.close();else this.bind(link)});
    peer.on('error',e=>{
      if(this.dead||this.started||(!this.owner&&this.id>=0))return;
      if(this.owner&&e.type==='peer-unavailable')return;
@@ -124,7 +129,7 @@ class Room{
   link.on('open',()=>{
    if(this.dead||this.started||(!this.owner&&this.id>=0))return link.close();
    this.cb.status(this.owner?'Room ready · Send the code to friends':'Getting player list…');
-   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:4,gun:this.opts.gun,touch:this.opts.touch})}
+   if(!this.owner){this.up=send;this.server=link;send({t:'knock',v:5,gun:this.opts.gun,touch:this.opts.touch})}
   });
   link.on('data',p=>{
    if(this.dead||!p||typeof p!=='object')return;
@@ -137,13 +142,13 @@ class Room{
   link.on('close',lost);link.on('error',lost);
  }
  admit(p,send,uid){
-   if(this.started||this.peers.length>=3||p.v!==4){send({t:'bye',reason:'This room is full or in a match.'});return}
+   if(this.started||this.peers.length>=3||p.v!==5){send({t:'bye',reason:'This room is full or in a match.'});return}
    if(this.peers.some(h=>h.uid===uid))return;
    const h={uid,send,id:0,gun:slot(p.gun),touch:!!p.touch,queue:[],last:performance.now(),lastInput:0};
    this.peers.push(h);this.roster();return h;
  }
  config(){
-  return {map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
+  return {km:this.opts.km,night:!!this.opts.night,map:this.opts.map,squad:this.opts.squad,guns:[this.opts.gun,...this.peers.map(h=>h.gun)],touches:[this.opts.touch,...this.peers.map(h=>h.touch)]}
  }
  roster(){
   const opts=this.config();

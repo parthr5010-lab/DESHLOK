@@ -5,20 +5,95 @@ const paints=[0xf68117,0xe04830,0xe86735,0xc83426,0xfe4945,0xe44b24];
 const lootColor={ammo:0xf6b333,vest:0x49e6f9,crate:0xfd6436,band:0xffebbe,boost:0xff902e,med:0x73ee81,pack:0x68f5ab,case:0xffbc3f,rifle:0xcf8dff};
 D.weapons.forEach((w,i)=>lootColor['gun'+i]=parseInt(w.color.slice(1),16));
 function parachute(m,accent){
- const steps=14;
+ const steps=48;
  const point=(a,r,y)=>[cos(a)*r,y,sin(a)*r*.72];
+ const sail=(j,k)=>{
+  const p=k*.5*PI/6,r=2.85*cos(p);
+  return point(j*TAU/steps,r,3.74+1.27*sin(p)+(j%2?.095:0)*cos(p));
+ };
  m.set(m.x,m.y,m.z,m._rot());
  for(let j=0;j<steps;j++){
-  const a=j*TAU/steps,b=(j+1)*TAU/steps;
-  const v=point(a,2.85,3.74),w=point(b,2.85,3.74),u=point(a,2.1,4.62),t=point(b,2.1,4.62);
-  const color=j%3===0?0x263748:j%2===0?accent:tone(accent,1.13);
-  m.quad(v,w,t,u,color);m.tri(u,t,[0,5.01,0],tone(color,1.17));
-  if(j%2===0)m.beam([cos(a)*.23,1.31,0],v,.024,0xe8d6aa);
+  const a=j*TAU/steps;
+  const color=j%6<2?0x263748:accent;
+  for(let k=0;k<6;k++){
+   const tint=.8+k*.065+.1*cos(a-.5)+(j%2===0?.14:0);
+   m.quad(sail(j,k),sail(j+1,k),sail(j+1,k+1),sail(j,k+1),tone(color,tint));
+  }
+  if(j%4===0)m.beam([cos(a)*.23,1.31,0],sail(j,0),.024,0xe8d6aa);
+ }
+}
+function aircraft(m,g){
+ const f=g.flight,now=g.skyTime;
+ m.set(f.x,f.y,f.z,f.yaw);
+ const steel=0x617686,stripe=0xf88124,paint=0x30465a;
+ // Circular body cross sections, tapered nose, and upward-swept rear ramp.
+ const rings=[[-18,.7,2.5],[-15,1.16,2.1],[-8,2.41,.32],[-4,2.75,0],[8,2.75,0],[12,2.34,.08],[14,1.55,-.16],[15,.7,-.38],[15.24,.04,-.33]];
+ for(let k=1;k<rings.length;k++){
+  const pt=([z,r,y],a)=>[r*cos(a),y+r*sin(a),z];
+  m.mat=3;
+  for(let j=0;j<28;j++){
+   const a=j*TAU/28,b=(j+1)*TAU/28;
+   m.quad(pt(rings[k-1],a),pt(rings[k],a),pt(rings[k],b),pt(rings[k-1],b),tone(k===6&&j>0&&j<14?0x112438:k===2?0xa5b3bc:steel,.77+.35*sin(a+.21)));
+  }
+ }
+ m.mat=0;
+ for(const q of [-1,1]){
+   const wing=(x,w,z,y,l,t,col)=>{
+    const a=[q*x,y,z],b=[q*w,y+.38,z-t],c=[q*w,y+.38,z-t-l*.41],d=[q*x,y,z-l];
+    const lift=p=>[p[0],p[1]-.57,p[2]];m.mat=3;
+    m.quad(a,b,c,d,col);m.quad(lift(a),lift(b),lift(c),lift(d),tone(col,.64));
+    m.quad(c,d,lift(d),lift(c),paint);m.quad(b,c,lift(c),lift(b),stripe);
+    m.beam([a[0],a[1]+.04,a[2]],b,.25,0xafc2c9,.19);m.mat=0;
+   };
+   wing(1,21,6.55,1.77,8.26,4.36,0x738b9b);
+   wing(.1,8.3,-12.84,2.76,4.7,3.2,0x879eac);
+   for(let k=0;k<2;k++)m.beam([q*(17+k*1.35),2.22,2.73-k*.29],[q*(17+k*1.35),2.22,-1.82+k*.04],.81,stripe,.06);
+   m.mat=5;m.box(21*q,2.03,.63,.23,.29,.54,q===1?0x63ffa6:0xff493e);m.mat=0;
+   for(let k=0;k<7;k++)m.box(q*2.74,.48,-3+k*1.5,.09,.5,.63,0x182836);
+   m.beam([q*2.76,-.05,-4],[q*2.76,-.05,8],.11,stripe,.24);
+   for(let i=0;i<2;i++){
+    const x=q*(6.3+i*6),z=6.6-i*1.6;
+    m.mat=3;
+    for(let j=0;j<16;j++){
+     const p=(a,L,r)=>[x+r*cos(a),.44+r*sin(a),z+L],a=j*TAU/16,b=(j+1)*TAU/16;
+     m.quad(p(a,-5.5,.68),p(b,-5.5,.68),p(b,-.42,1.21),p(a,-.42,1.21),tone(paint,.86+.31*sin(a)));
+     m.quad(p(a,-.42,1.21),p(b,-.42,1.21),p(b,0,1.15),p(a,0,1.15),stripe);
+     m.tri(p(a,-5.5,.68),p(b,-5.5,.68),[x,.44,z-5.49],0x101a28);
+    }
+    m.mat=4;m.beam([x,.44,z-.3],[x,.44,z+1.04],.76,0x9ca4ad);
+    m.mat=0;for(let j=0;j<5;j++){
+     const a=now*18+j*TAU/5;
+     m.beam([x,.44,z+.35],[x+2.46*cos(a),.44+2.46*sin(a),z+.44],.15,0x172631,.3);
+    }
+    m.mat=5;m.box(x,.44,z+1.1,.25,.29,.09,0xffdc9e);m.mat=0;
+   }
+   m.mat=3;
+   m.quad([q*.35,1,-8],[q*.23,8.6,-15.4],[q*.23,8.61,-18.4],[q*.35,1.9,-16.5],paint);
+   m.quad([q*.35,5,-12.1],[q*.32,7.7,-14.65],[q*.32,7.7,-18.2],[q*.35,5,-17.55],stripe);m.mat=0;
+   m.beam([q*21,1.94,-.68],[q*21.72,1.52,-21],.078,0xbcd6de,.052);
+ }
+ m.mat=5;m.box(0,8.66,-17,.35,.14,.31,0xff3425);m.mat=0;
+ m.set();
+}
+function diver(m,a,accent){
+ m.set(a.x,a.y+1,a.z,a.yaw);
+ m.box(0,0,.03,.55,.36,.85,0x1f3146);
+ m.taper(0,-.085,.59,.228,.21,.36,0x243348,14);
+ m.box(0,.193,.62,.12,.036,.4,accent);
+ m.box(0,.23,.05,.45,.22,.62,0x735035);
+ for(const q of [-1,1]){
+   m.beam([.26*q,.01,.29],[.59*q,.07,.09],.18,accent,.16);
+   m.beam([.59*q,.07,.09],[.82*q,.24,.43],.13,0x314353);
+   m.beam([q*.11,0,-.31],[q*.29,-.04,-.78],.2,0x293745);
+   m.beam([q*.29,-.04,-.78],[q*.41,.29,-1.13],.17,0x202831);
+   m.box(.41*q,.31,-1.14,.18,.18,.3,0x101b23);
+   m.beam([q*.17,.34,-.25],[q*.17,.34,.28],.051,0xd39845);
  }
 }
 function person(m,a,game,cam){
  const mine=a===game.view,ally=a.team===game.me.team,far=dist(a,cam)>24;
  const accent=mine?paints[0]:ally?0x49e6ff:paints[1+a.i%5],cloth=mine?0x24364c:ally?0x194e68:0x60423c,boot=0x202833,armor=0x32475a,web=0xb88a56;
+ if(a.air===2)return diver(m,a,accent);
  const walk=sin(a.stride)*a.move,jump=a.y>.09;
  const base=jump?.025:.037*Math.abs(walk),duck=a.duck||0;
  m.set(a.x,.048,a.z,0);
@@ -71,7 +146,7 @@ function person(m,a,game,cam){
    m.box(.163,1.594,-.381,.012,.115,.019,0x262528);
    m.beam([-.15,1.49,-.076],[-.32,1.27,-.326],.103,0x187483,.049);
  }
- const flying=game.state==='landing'&&a.y>1.5;
+ const flying=a.air===1;
  const lift=a.pitch*.62;
  for(const s of [-1,1]){
    const shoulder=[s*.314,1.396,0],elbow=flying?[s*.51,1.44,.11]:[s*(s>0?.439:.35),1.161,s>0?-.038:.351],
@@ -84,7 +159,7 @@ function person(m,a,game,cam){
  }
  if(flying)parachute(m,mine?0xff8b28:accent);
  else{
-   const gun=a.wep,y=1.39,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+gun];
+   const gun=D.weapons[a.wep].base??a.wep,y=1.39,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+a.wep];
    const rail=(z,h=0)=>[.27,y+lift*z+h,z];
    m.beam(rail(.01),rail(.77),.094,metal,.135);m.beam(rail(.70),rail(L),gun===3?.091:.052,0x121a23);
    m.beam(rail(.41,.044),rail(.72,.044),.109,finish,.057);
@@ -108,16 +183,20 @@ function person(m,a,game,cam){
 }
 function actors(mesh,g,c,now){
  const m=mesh.reset(),me=g.view;
+ if(me.air===3){aircraft(m,g);return m}
+ if(me.air&&dist(g.flight,me)<225&&Math.abs(me.y-g.flight.y)<150)aircraft(m,g);
  for(const a of g.actors){
-  if(!a.alive)continue;
-  if(a!==me&&((a.x-c.x)*c.fx+(a.z-c.z)*c.fz+(a.y-c.y)*c.fy<-4||dist(a,me)>104))continue;
+  if(!a.alive||a.air===3)continue;
+  if(a!==me&&((a.x-c.x)*c.fx+(a.z-c.z)*c.fz+(a.y-c.y)*c.fy<-4||dist(a,me)>(me.zoom>.25?540:225)))continue;
+  // Keep teammates clear of the camera until they have split from the jump.
+  if(a!==me&&a.air&&me.air&&Math.abs(me.y-a.y)<4&&dist(a,me)<(a.air===1?5.5:2.75))continue;
   person(m,a,g,c);
  }
  for(const item of g.map.pickups){
   if(!item.live)continue;
   const {x,z,k}=item,far=dist(me,item)>35;
   if((x-c.x)*c.fx+(z-c.z)*c.fz<-4&&c.y<4)continue;
-  if(far&&k!=='crate'&&c.y<5)continue;
+  if((far&&k!=='crate')||dist(me,item)>180)continue;
   if(k==='cache'){
     m.set(x,item.h,z,0);
     for(const side of [-1,1]){
@@ -170,11 +249,7 @@ function actors(mesh,g,c,now){
     m.box(0,.68,0,.87,.114,.118,0x1b2938);m.box(.45,.69,0,.31,.059,.073,0x18242e);
     m.box(-.09,.604,0,.104,.196,.106,cl);m.box(.01,.796,0,.216,.08,.117,cl);
   }else if(k==='crate'){
-   m.taper(0,.975,0,.24,.035,6.8,0xff642d,5);
-   for(let j=0;j<8;j++){
-    const t=(j+now*1.63)%8;m.set(x+t*.21,1.37+t*1.02,z+.1*sin(now*2+j),t*.35);
-    m.taper(0,0,0,.47+t*.152,.31+t*.204,.84+t*.07,mix(0xf44322,0xdca170,t*.085),6);
-   }
+   m.mat=5;m.taper(0,.976,0,.122,.094,.29,0xff5627,8);m.mat=0;
   }else if(!far){
    m.set(x,.942+.095*sin(x+now*2.67),z,now*1.27);
    m.taper(0,-.169,0,.008,.142,.172,cl,4);m.taper(0,0,0,.142,.008,.156,cl,4);
@@ -188,8 +263,8 @@ function actors(mesh,g,c,now){
   m.beam(pt(u),pt(v),tr.owner===g.index?.026:.034,tr.owner===g.index?0xffce4f:0xff7b42);
  }
  const zone=g.zone,rad=zone.r;
- if(rad<87){
-   const n=112;
+ if(rad<g.map.edge*1.42){
+   const n=rad>250?268:112;
    for(let i=0;i<n;i++){
     const a=i*TAU/n,b=(i+1)*TAU/n,x=zone.x+sin(a)*rad,z=zone.z+cos(a)*rad,xx=zone.x+sin(b)*rad,zz=zone.z+cos(b)*rad;
     const col=i%2?0x4de5ff:0x85fbff;

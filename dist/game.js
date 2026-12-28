@@ -5,10 +5,12 @@ const O=D.overlay;
 const stage=$('stage'),{t}=D.locale;
 let sideways=false,inv,room=null,languageFrom='home';
 let match,renderer,world,mesh,mode='home',previous='home',w,h,mobile,stamp=0,acc=0,loopID=0,backup=0;
-const prefs={wins:0,best:0,sound:true,map:0,squad:false,gun:0};
+const prefs={km:2,night:true,voice:true,wins:0,best:0,sound:true,map:0,squad:false,gun:0};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('dropline.1'))||{})}catch{}
 function save(){try{localStorage.setItem('dropline.1',JSON.stringify(prefs))}catch{}}
 function stats(){
+ $('voice').setAttribute('aria-pressed',prefs.voice);
+ $('voice').setAttribute('aria-label',t(prefs.voice?'Mute voice':'Enable voice'));
  $('wins').textContent=prefs.wins;$('best').textContent=prefs.best;
  for(const b of all('.audio')){
   b.setAttribute('aria-label',t(prefs.sound?'Mute sound':'Enable sound'));
@@ -30,6 +32,55 @@ function enable(){
   if(ac.state==='suspended')ac.resume().catch(()=>{});
  }catch{}
 }
+// One local sound bank. Each cue is played independently on its game event.
+const cues=[[0,3.68],[4,1.93],[6.2,1.57],[7.98,1.75],[9.93,3.11],[13.3,2.01],[15.46,1.68],[17.5,1.32],[19.02,2],[21.33,1.58],[23.23,1.88],[25.42,1.94]];
+let recording,liveVoice,loading=null,voiceToken=0,airAudio,airMode=0;
+function preload(){
+ if(!ac||loading)return;
+ loading=(async()=>{
+   const el=$('broadcast').getAttribute('src');
+   const raw=el.startsWith('data:')?Uint8Array.from(atob(el.split(',')[1]),n=>n.charCodeAt(0)).buffer:await (await fetch(el)).arrayBuffer();
+   recording=await ac.decodeAudioData(raw);
+ })().catch(()=>{loading=null});
+}
+function silence(){
+ voiceToken++;try{liveVoice?.stop()}catch{}liveVoice=null;
+}
+async function radio(index){
+ if(!prefs.voice||!prefs.sound||!ac||document.hidden)return;
+ silence();const key=voiceToken;preload();await loading;
+ if(voiceToken!==key||!recording||!prefs.voice||!prefs.sound)return;
+ liveVoice=ac.createBufferSource();liveVoice.buffer=recording;
+ const vol=ac.createGain();vol.gain.value=1.42;liveVoice.connect(vol);vol.connect(bus);
+ const [at,duration]=cues[index];liveVoice.start(0,at,duration);
+}
+function airSound(mode){
+ if(!prefs.sound||!ac||!noise||document.hidden)mode=0;
+ if(airMode===mode)return;
+ airMode=mode;
+ if(airAudio){
+  const {vol,sources}=airAudio;vol.gain.setTargetAtTime(0,ac.currentTime,.052);
+  for(const node of sources)node.stop(ac.currentTime+.28);airAudio=null;
+ }
+ if(!mode)return;
+ const vol=ac.createGain(),sources=[];vol.gain.value=.0001;vol.connect(bus);
+ vol.gain.setTargetAtTime(mode===3?.26:mode===2?.33:mode===4?.052:.14,ac.currentTime,.15);
+ const wind=ac.createBufferSource(),filter=ac.createBiquadFilter();
+ wind.buffer=noise;wind.loop=true;filter.type='lowpass';filter.frequency.value=[0,1140,2420,620,4100][mode];
+ wind.connect(filter);filter.connect(vol);wind.start();sources.push(wind);
+ if(mode===3)for(const hz of [52,54.8,105,156]){
+  const osc=ac.createOscillator(),gain=ac.createGain();osc.frequency.value=hz;
+  gain.gain.value=hz<60?.268:.059;osc.connect(gain);gain.connect(vol);osc.start();sources.push(osc);
+ }
+ airAudio={vol,sources};
+}
+on('voice',()=>{prefs.voice=!prefs.voice;save();stats();silence();if(prefs.voice&&prefs.sound){enable();radio(2)}});
+function callout(e){
+ const cue={exit:2,chute:3,land:4,reload:7}[e.type];
+ if(e.type==='voice')radio(e.line);
+ else if(cue!==undefined)radio(cue);
+ else if(e.type==='notice'&&e.text==='Zone closing')radio(5);
+}
 function sound(e){
  if(!prefs.sound||!ac||!bus||!noise||ac.state!=='running')return;
  function pulse(freq,vol,len,rattle=false,delay=0){
@@ -43,8 +94,9 @@ function sound(e){
   gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(vol,t+.002);
   gain.gain.exponentialRampToValueAtTime(.0001,t+len);gain.connect(bus);node.start(t);node.stop(t+len+.01);
  }
+ const gun=D.weapons[e.gun]?.base??e.gun;
  switch(e.type){
-  case "shot":pulse([113,177,140,77,90,54][e.gun],.8,[.17,.10,.2,.28,.16,.33][e.gun]);pulse([3500,2700,5200,1390,2600,4800][e.gun],.82,e.gun===3?.29:.19,true);pulse(590,.38,.32,true,.035);break;
+  case "shot":pulse([113,177,140,77,90,54][gun],.8,[.17,.10,.2,.28,.16,.33][gun]);pulse([3500,2700,5200,1390,2600,4800][gun],.82,e.gun===3?.29:.19,true);pulse(590,.38,.32,true,.035);break;
   case 'enemy':pulse(1450,Math.max(.012,.26-e.d*.005),.22,true);break;
   case 'land':case 'hurt':pulse(105,.4,.22);pulse(515,.4,.3,true);break;
   case 'step':pulse(450,.24,.11,true);break;
@@ -60,7 +112,7 @@ function flash(t){
 for(const b of all('.audio'))b.onclick=()=>{
  prefs.sound=!prefs.sound;save();stats();
  if(prefs.sound){enable();sound({type:'pickup'})}
- if(bus)bus.gain.value=prefs.sound?.52:0;
+ if(bus)bus.gain.value=prefs.sound?.52:0;if(!prefs.sound){silence();airSound(0)}
 };
 // Start in the dimensions provided by the host. A real tap can expand the browser.
 const fullAllowed=!!document.fullscreenEnabled&&!!document.documentElement.requestFullscreen;
@@ -123,12 +175,13 @@ screen.orientation?.addEventListener?.('change',()=>requestAnimationFrame(resize
 resize();
 if(matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches)lockLandscape();
 let worldId=-1,returnTo='home',onlineResult=false;
+prefs.km=prefs.km===4?4:2;prefs.night=!!prefs.night;
 prefs.map=D.slot(prefs.map,3);prefs.gun=D.slot(prefs.gun);prefs.squad=!!prefs.squad;
 const setup=D.setup(prefs,save);
 inv=D.inventory(()=>match,action,()=>$('map').classList.remove('big'));
 function running(){return mode==='play'||!!room?.started&&!!match&&['break','help','languages'].includes(mode)}
 function show(m){
- mode=m;clear();inv?.close();
+ mode=m;clear();inv?.close();if(m!=='play'){airSound(0);silence()}
  const home=['home','setup','room'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
  for(const id of ['help','break','score','setup','room','languages'])$(id).hidden=m!==id;
@@ -162,7 +215,7 @@ for(const b of all('#langopts button'))b.onclick=()=>{
  show(languageFrom);
  if(match)draw(0);
 };
-function start(opts={map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed=(Math.random()*4294967296)>>>0){
+function start(opts={km:prefs.km,night:prefs.night,map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed=(Math.random()*4294967296)>>>0){
  if(!room)expand();
  enable();
  if(!renderer){
@@ -172,12 +225,12 @@ function start(opts={map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed
  }
  match=new D.Match(seed,mobile,{...opts,me});
  if(room)room.game=match;
- if(worldId!==match.map.id){world=D.landscape(match.map);worldId=match.map.id}
+ worldId=null;world=null;
  O.reset(match.map);$('task').hidden=true;
  $('arena').setAttribute('aria-label',match.map.info.name);
  pauseLabels();
- $('land').hidden=!!room;
- resize();draw(0);show('play');
+ $('land').hidden=false;
+ resize();draw(0);show('play');radio(0);
 }
 function finish(){
  const win=match.place===1,team=match.squad;
@@ -191,7 +244,7 @@ function finish(){
  onlineResult=!!room;
  $('again').innerHTML=onlineResult?t('Multiplayer'):'<svg><use href="#chute"/></svg>'+t('Play again');
  if(room){const done=room;room=null;done.cb.lost=()=>{};setTimeout(()=>done.close(),650)}
- show('score');
+ show('score');radio(win?10:11);
 }
 function pause(){if(mode==='play')show('break')}
 function resume(){if(mode==='break'){if(mobile)expand();enable();show('play')}}
@@ -252,12 +305,29 @@ on('copy',async()=>{
  }
 });
 on('play',()=>start());on('again',()=>onlineResult?multi():start());on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
-on('pause',pause);on('resume',resume);on('map',map);
+on('pause',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
+on('map',e=>{
+ const b=$('map');
+ if(!b.classList.contains('big')||!e.detail){map();return}
+ const r=b.getBoundingClientRect();
+ const u=sideways?(e.clientY-r.top)/r.height:(e.clientX-r.left)/r.width;
+ const v=sideways?(r.right-e.clientX)/r.width:(e.clientY-r.top)/r.height;
+ const a=match.map,x=(u-.5)*a.size,z=(.5-v)*a.size;
+ const site=a.places.find(([,px,pz])=>Math.hypot(px-x,pz-z)<a.size*.068);
+ action('mark',site?[site[1],site[2]]:[x,z]);map();
+});
+function cycle(){
+ if(!match||match.me.air||mode!=='play')return;
+ const a=match.me,choices=a.scopes.filter(s=>s<=D.maxZoom(match.gun));
+ action('optic',choices[(choices.indexOf(a.lens[a.wep])+1)%choices.length]);
+}
+on('mag',cycle);
 for(const b of all('.leave'))b.onclick=home;
 function action(cmd,k){
  if(mode!=='play'||!match)return;
  if(['shoot','aim','jump','crouch'].includes(cmd))inv.close();
- if(cmd==='land'){if(!room)match.land();return}
+ if(cmd==='land'){cmd='exit';$('map').classList.remove('big')}
+ if(match.me.air&&cmd==='jump')cmd='exit';
  if(room&&!room.owner)room.action(cmd,k);
  else D.act(match,cmd,k);
 }
@@ -269,7 +339,7 @@ function aim(e){
  const sx=e.clientX-drag.x,sy=e.clientY-drag.y;
  const dx=sideways?sy:sx,dy=sideways?-sx:sy;
  drag.x=e.clientX;drag.y=e.clientY;
- const scale=(1-.56*match.zoom)*(drag.touch?2.38/Math.max(352,Math.min(w,h)):.00285);
+ const scale=1/(1+(match.me.lens[match.wep]-1)*match.zoom*.82)*(drag.touch?2.38/Math.max(352,Math.min(w,h)):.00285);
  match.look(dx*scale,-dy*scale*.77);
 }
 function press(e,isFire){
@@ -335,16 +405,19 @@ addEventListener('keydown',e=>{
  if(k==='Digit1'||k==='Digit2')inv.equip(k==='Digit1'?0:1);
  if(k==='KeyG')inv.crate();if(k==='KeyI')inv.bag();
  if(k==='KeyH')help();
- if(k==='KeyM')map();
+ if(k==='KeyM')map();if(k==='KeyX')cycle();
  if(k==='KeyF'&&match.state==='live')action('shoot');
  if(k==='Enter')action('land');
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>{if(!room&&!opening)pause();else clear()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!room)pause();else clear()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();airSound(0);if(!room)pause();else clear()}});
 function draw(dt){
  const g=match,c=D.setCamera(g.camera(),w,h);
- O.skybox(c);D.actors(mesh,g,c,g.clock+4.4-g.drop);renderer.send(c,world,mesh);O.sights(g,c);O.status(g,dt);inv.update(g);
+ c.speed=g.view.air===3?.0028:g.view.air===2&&g.view.vy<-30?.006:0;
+ const key=D.sceneKey(g.map,c);
+ if(worldId!==key){world=D.landscape(g.map,c,!!renderer.gpu);worldId=key}
+ O.skybox(c);D.actors(mesh,g,c,g.skyTime);renderer.send(c,world,mesh);O.sights(g,c);O.status(g,dt);inv.update(g);
 }
 function frame(){
  const now=performance.now(),dt=Math.min(.48,(now-stamp)/1000);
@@ -357,14 +430,15 @@ function frame(){
  acc+=dt;
  while(acc>=1/60){
   if(guest){
-   if(match.state!=='over'){match.drive(1/60,input,true);match.fade(1/60)}
+   if(match.state!=='over'){match.skyTime+=1/60;match.drive(1/60,input,true);match.fade(1/60)}
   }else match.step(1/60,input,room?.inputs);
   acc-=1/60;
  }
  if(guest)room.sendInput(input);
  else if(room)room.transmit(match,match.events);
- for(const e of match.events)if(e.to===match.index||e.to===-1){O.message(e,match);sound(e)}
+ for(const e of match.events)if(e.to===match.index||e.to===-1){O.message(e,match);if(mode==='play'){sound(e);callout(e)}}
  match.events.length=0;
+ if(mode==='play'){airSound(match.me.air||(match.map.night?4:0))}
  if(mode==='play'||match.state==='over')draw(dt);
  if(match.state==='over')finish();
 }

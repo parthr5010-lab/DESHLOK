@@ -47,8 +47,9 @@
 <symbol id="jumpicon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.1" fill="currentColor"/><path stroke-width="2.5" d="m6 13 2-4h6l5-7m-7 7-2 5 6 1 2 4m-8-5-2 5-6-2"/></symbol>
 <symbol id="pilot" viewBox="0 0 40 40"><path d="m4 6 16-4 16 4v18L20 37 4 24z" fill="#152936" stroke="#ffc658"/><path d="M10 17q1-9 10-9t10 9H10Zm0 1 8 9m12-9-8 9m-6-9 3 9m5-9-3 9m-3 0h4v3h-4z" stroke="#fff7dd"/><path d="M10 17q1-9 10-9t10 9Z" fill="#ffbf39" stroke="none"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4" ry="9.6"/><path d="M2.4 12h19.2M4.2 6.7q7.8 3 15.6 0M4.2 17.3q7.8-3 15.6 0" stroke-width="1.25"/></symbol>
-</defs>
+<symbol id="radioicon" viewBox="0 0 24 24"><path d="M2 9v6m4-9v12m4-16v20m4-16v12m4-10v8m4-6v4"/></symbol></defs>
 </svg>
+<audio hidden id="broadcast" preload="none" src="radio.mp3"></audio>
 <div id="stage"><div id="surface">
 <main id="lobby">
  <div id="tools">
@@ -61,7 +62,7 @@
   <div class="kicker"><i></i><svg><use href="#chute"/></svg><i></i> Battle Royale</div>
   <h1 aria-label="Dropline">DROP<span>LINE</span></h1>
   <div class="options">
-   <button id="level" aria-label="Choose map"><small>Map</small><span id="levelname">Copper Bay</span><svg><use href="#edit"/></svg></button>
+   <button id="level" aria-label="Choose map"><small id="maplabel">Map</small><span id="levelname">Copper Bay</span><svg><use href="#edit"/></svg></button>
    <button id="team" aria-label="Choose mode"><small>Mode</small><span id="teamname">Solo</span><svg><use href="#edit"/></svg></button>
    <button id="arm" aria-label="Choose weapon"><small>Weapon</small><span id="armname">Ranger AR</span><svg><use href="#edit"/></svg></button>
   </div>
@@ -83,7 +84,15 @@
   <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
   <div id="note" hidden><strong></strong><small></small></div>
   <div id="task" hidden></div>
-  <div id="landing"><span id="alt"></span><button id="land" class="secondary">Land now</button></div>
+  <section id="mapinfo" hidden>
+    <button id="closemap" class="icon" aria-label="Close map"><svg><use href="#close"/></svg></button>
+    <strong id="mapkm"></strong><span>Tap to mark</span>
+   </section>
+   <div id="landing">
+    <button class="secondary" id="markdrop"><svg><use href="#pin"/></svg><span id="marked">Mark landing</span></button>
+    <span id="alt"></span>
+    <button id="land" class="primary"><svg><use href="#chute"/></svg><span id="landlabel">Jump</span></button>
+   </div>
   <div id="stick" class="touch" aria-label="Movement joystick"><svg id="sprint"><use href="#run"/></svg><div id="nub"></div></div>
   <div id="ground" hidden>
    <div id="aidbar">
@@ -102,21 +111,21 @@
     <button id="slot0" class="gun"><span></span><div></div><strong></strong></button>
     <button id="slot1" class="gun"><span></span><div></div><strong></strong></button>
    </div>
-   <button id="bag" class="circle" title="Backpack (I)" aria-label="Backpack"><svg><use href="#packicon"/></svg></button>
+   <button id="bag" class="circle" title="Backpack (I)" aria-label="Backpack"><svg><use href="#packicon"/></svg><span id="bagfill"></span></button>
    <button id="reloadgun" class="circle" aria-label="Reload" title="Reload (R)"><svg><use href="#reload"/></svg></button>
    <button id="fire" class="circle touch" aria-label="Fire"><svg><use href="#bullet"/></svg></button>
    <button id="fireleft" class="circle touch" aria-label="Left fire"><svg><use href="#bullet"/></svg></button>
-   <button id="scopebtn" class="circle touch" aria-label="Aim"><svg><use href="#scope"/></svg></button>
+   <button id="mag" aria-label="Scope">2×</button><button id="scopebtn" class="circle touch" aria-label="Aim"><svg><use href="#scope"/></svg></button>
    <button id="jump" class="circle touch" aria-label="Jump"><svg><use href="#jumpicon"/></svg></button>
    <button id="crouch" class="circle touch" aria-label="Crouch"><svg><use href="#crouchicon"/></svg></button>
    <div id="pc"><kbd>WASD</kbd> Move &nbsp; <kbd>C</kbd> Crouch &nbsp; <kbd>Q</kbd> Aim &nbsp; <kbd>H</kbd> Help</div>
    <button id="openloot" hidden><svg><use href="#caseicon"/></svg><span><small></small>Open crate</span><kbd>G</kbd></button>
    <section id="inventory" hidden aria-label="Items">
     <header><svg><use href="#caseicon"/></svg><div><strong id="invname"></strong><small id="invmeta"></small></div>
-     <button id="nextbox" hidden>Next</button><button id="closebag" aria-label="Close items"><svg><use href="#close"/></svg></button>
+     <button id="dropitems" hidden>Drop</button><button id="nextbox" hidden>Next</button><button id="closebag" aria-label="Close items"><svg><use href="#close"/></svg></button>
     </header>
-    <div id="items"></div>
-    <button id="takeall" class="primary">Take all</button>
+    <div id="loadbar"><i></i></div><div id="items"></div>
+    <button id="takeall" class="primary">Take supplies</button>
    </section>
   </div>
  </div>
@@ -134,7 +143,12 @@
  <section class="panel" id="setup" hidden>
   <button id="exitsetup" class="icon" aria-label="Close setup"><svg><use href="#close"/></svg></button>
   <nav class="tabs"><button data-tab="0">Map</button><button data-tab="1">Mode</button><button data-tab="2">Weapon</button></nav>
-  <div id="choices"></div><button id="equip" class="primary">Done</button>
+  <div id="categories" class="chips" hidden><button>AR</button><button>SMG</button><button>Sniper</button><button>Other</button></div>
+  <div id="choices"></div>
+  <div id="settings" hidden>
+   <div class="chips" id="sizes"><button>2 × 2 km</button><button>4 × 4 km</button></div>
+   <div class="chips" id="lights"><button>Day</button><button>Rainy night</button></div>
+  </div><button id="equip" class="primary">Done</button>
  </section>
  <section class="panel" id="room" hidden>
   <button id="exitroom" class="icon" aria-label="Close multiplayer"><svg><use href="#close"/></svg></button>
@@ -157,21 +171,21 @@
  <section id="help" class="panel" hidden>
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
-  <p>Stay inside the blue circle. Walk over loose supplies to pick them up. Move close to a crate and open it to choose items or take everything.</p>
+  <p>Open the map and tap your landing spot. Jump from the plane and glide to the pin. Steer to take control. Your parachute opens automatically at 100 m.</p>
   <dl class="touch">
    <dt>Left stick</dt><dd>Steer or move. Push farther to sprint.</dd>
    <dt>Swipe</dt><dd>Look around and aim.</dd>
    <dt><svg><use href="#bullet"/></svg> Fire</dt><dd>Hold to shoot. Drag to aim as you fire.</dd>
-   <dt><svg><use href="#scope"/></svg> Scope</dt><dd>Toggle zoom.</dd>
+   <dt><svg><use href="#scope"/></svg> Scope</dt><dd>Tap the magnification to cycle scopes. Tap the sight to aim.</dd>
    <dt><svg><use href="#swap"/></svg> Weapon</dt><dd>Tap either weapon to equip it. Tap the circular arrow to reload.</dd>
-   <dt><svg><use href="#packicon"/></svg> Backpack</dt><dd>Equip other guns, use supplies or repair armor.</dd>
+   <dt><svg><use href="#packicon"/></svg> Backpack</dt><dd>Two weapon slots. Swap guns at crates. Drop supplies to free space.</dd>
    <dt><svg><use href="#crouchicon"/></svg> Crouch</dt><dd>Lower your profile and reduce recoil. Tap again to stand.</dd>
    <dt><svg><use href="#med"/></svg> Medkit</dt><dd>Restore full health in 3.6s.</dd>
    <dt><svg><use href="#bandage"/></svg> Bandage</dt><dd>Heal 18 HP, up to 75.</dd>
    <dt><svg><use href="#energy"/></svg> Energy</dt><dd>Regenerate health and run faster for 12s.</dd>
   </dl>
   <dl class="desktop">
-   <dt>WASD · Shift</dt><dd>Move or sprint</dd><dt>Space</dt><dd>Jump</dd>
+   <dt>Enter · X</dt><dd>Jump or deploy parachute · Cycle scope</dd><dt>WASD · Shift</dt><dd>Move or sprint</dd><dt>Space</dt><dd>Jump</dd>
    <dt>Drag</dt><dd>Turn while firing or drag with right click to aim.</dd>
    <dt>Left click · F</dt><dd>Hold to fire</dd><dt>Right click · Q</dt><dd>Toggle scope</dd>
    <dt>1 · 2 · R</dt><dd>Equip a weapon or reload</dd>
@@ -187,6 +201,7 @@
    <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
    <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
    <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
+   <button id="voice" class="icon" aria-label="Voice"><svg><use href="#radioicon"/></svg></button>
    <button id="how" class="icon" aria-label="How to play"><svg><use href="#pad"/></svg></button>
   </div>
   <button class="primary" id="resume">Resume</button>

@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="game.webmanifest">
 <meta name="theme-color" content="#081d29">
 <meta name="description" content="Drop into three 3D battlegrounds. Play solo, lead a squad or create a room for up to four friends.">
 <title>Dropline · Battle Royale</title>
@@ -42,21 +46,13 @@
 <symbol id="crouchicon" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2.3" fill="currentColor"/><path stroke-width="3" d="M12 8 7 14l8 1 2 6M11 9l4 2 5-1M8 15l1 5H3"/></symbol>
 <symbol id="jumpicon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.1" fill="currentColor"/><path stroke-width="2.5" d="m6 13 2-4h6l5-7m-7 7-2 5 6 1 2 4m-8-5-2 5-6-2"/></symbol>
 <symbol id="pilot" viewBox="0 0 40 40"><path d="m4 6 16-4 16 4v18L20 37 4 24z" fill="#152936" stroke="#ffc658"/><path d="M10 17q1-9 10-9t10 9H10Zm0 1 8 9m12-9-8 9m-6-9 3 9m5-9-3 9m-3 0h4v3h-4z" stroke="#fff7dd"/><path d="M10 17q1-9 10-9t10 9Z" fill="#ffbf39" stroke="none"/></symbol>
-<symbol id="flip" viewBox="0 0 96 80"><rect x="21" y="23" width="66" height="38" rx="6" stroke-width="4"/><path d="M78 37v10M10 44Q1 12 37 8M29 2l9 6-7 9" stroke-width="4"/><path d="M37 44h13m-6-7v13m16-4h1m6-8h1" stroke-width="4"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4" ry="9.6"/><path d="M2.4 12h19.2M4.2 6.7q7.8 3 15.6 0M4.2 17.3q7.8-3 15.6 0" stroke-width="1.25"/></symbol>
 </defs>
 </svg>
-<section id="rotate" hidden aria-label="Landscape required">
- <div class="rotatetext">
-  <div class="brand">Drop<span>line</span></div>
-  <svg><use href="#flip"/></svg>
-  <h2>Rotate your phone</h2>
-  <p lang="gu">રમવા માટે ફોન આડો ફેરવ.</p>
-  <p id="turnnote">Turn on auto-rotate if needed.</p>
-  <button class="primary" id="rotatefull"><svg><use href="#expand"/></svg>Full screen</button>
- </div>
-</section>
+<div id="stage"><div id="surface">
 <main id="lobby">
  <div id="tools">
+  <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
   <button id="guide" class="icon" aria-label="How to play" title="How to play"><svg><use href="#pad"/></svg></button>
   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -126,6 +122,15 @@
  </div>
 </section>
 <aside id="shade" hidden>
+ <section class="panel" id="languages" hidden>
+  <button id="closeLang" class="icon" aria-label="Close language menu"><svg><use href="#close"/></svg></button>
+  <h2>Language</h2>
+  <div id="langopts">
+   <button data-lang="en" lang="en"><small>EN</small><span>English</span></button>
+   <button data-lang="gu" lang="gu"><small>GU</small><span>ગુજરાતી</span></button>
+   <button data-lang="hi" lang="hi"><small>HI</small><span>हिन्दी</span></button>
+  </div>
+ </section>
  <section class="panel" id="setup" hidden>
   <button id="exitsetup" class="icon" aria-label="Close setup"><svg><use href="#close"/></svg></button>
   <nav class="tabs"><button data-tab="0">Map</button><button data-tab="1">Mode</button><button data-tab="2">Weapon</button></nav>
@@ -181,6 +186,7 @@
   <div class="row">
    <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
    <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+   <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
    <button id="how" class="icon" aria-label="How to play"><svg><use href="#pad"/></svg></button>
   </div>
   <button class="primary" id="resume">Resume</button>
@@ -194,5 +200,6 @@
  </section>
 </aside>
 <div id="flash" role="status" hidden></div>
-<script src="island.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="vendor/peer.js"></script><script src="network.js"></script><script src="setup.js"></script><script src="inventory.js"></script><script src="game.js"></script>
+</div></div>
+<script src="island.js"></script><script src="locale.js"></script><script src="match.js"></script><script src="render.js"></script><script src="scenery.js"></script><script src="actors.js"></script><script src="overlay.js"></script><script src="vendor/peer.js"></script><script src="network.js"></script><script src="setup.js"></script><script src="inventory.js"></script><script src="game.js"></script>
 </body></html>

@@ -2,7 +2,8 @@
 'use strict';
 const $=id=>document.getElementById(id),all=q=>document.querySelectorAll(q),on=(id,fn)=>$(id).addEventListener('click',fn);
 const O=D.overlay;
-let portrait=false,inv,room=null;
+const stage=$('stage'),{t}=D.locale;
+let sideways=false,inv,room=null,languageFrom='home';
 let match,renderer,world,mesh,mode='home',previous='home',w,h,mobile,stamp=0,acc=0,loopID=0,backup=0;
 const prefs={wins:0,best:0,sound:true,map:0,squad:false,gun:0};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('dropline.1'))||{})}catch{}
@@ -10,7 +11,7 @@ function save(){try{localStorage.setItem('dropline.1',JSON.stringify(prefs))}cat
 function stats(){
  $('wins').textContent=prefs.wins;$('best').textContent=prefs.best;
  for(const b of all('.audio')){
-  b.setAttribute('aria-label',prefs.sound?'Mute sound':'Enable sound');
+  b.setAttribute('aria-label',t(prefs.sound?'Mute sound':'Enable sound'));
   b.querySelector('use').setAttribute('href',prefs.sound?'#audio':'#mute');
  }
 }
@@ -53,7 +54,7 @@ function sound(e){
  }
 }
 function flash(t){
- $('flash').textContent=t;$('flash').hidden=false;
+ $('flash').textContent=D.locale.t(t);$('flash').hidden=false;
  clearTimeout(flash.id);flash.id=setTimeout(()=>$('flash').hidden=true,2000);
 }
 for(const b of all('.audio'))b.onclick=()=>{
@@ -61,25 +62,39 @@ for(const b of all('.audio'))b.onclick=()=>{
  if(prefs.sound){enable();sound({type:'pickup'})}
  if(bus)bus.gain.value=prefs.sound?.52:0;
 };
-for(const b of all('.full')){
- if(!document.fullscreenEnabled||!document.documentElement.requestFullscreen)b.hidden=true;
- b.onclick=async()=>{
-  try{
-   if(document.fullscreenElement)await document.exitFullscreen();
-   else{
-    await document.documentElement.requestFullscreen();
-    if(mobile&&screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});
-   }
-  }catch{flash('Full screen unavailable in this browser')}
- };
-}
-document.addEventListener('fullscreenchange',()=>{
+// Start in the dimensions provided by the host. A real tap can expand the browser.
+const fullAllowed=!!document.fullscreenEnabled&&!!document.documentElement.requestFullscreen;
+let opening=false;
+function syncFull(){
  for(const b of all('.full')){
-  b.setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen');
+  b.hidden=!fullAllowed;
+  b.setAttribute('aria-label',t(document.fullscreenElement?'Exit full screen':'Full screen'));
   b.querySelector('use').setAttribute('href',document.fullscreenElement?'#shrink':'#expand');
  }
- resize();
-});
+}
+function lockLandscape(){
+ if(!screen.orientation?.lock||!mobile)return;
+ try{screen.orientation.lock('landscape').catch(()=>{})}catch{}
+}
+async function expand(manual=false){
+ if(opening)return;
+ if(document.fullscreenElement){lockLandscape();return}
+ if(!fullAllowed){lockLandscape();return}
+ opening=true;
+ try{
+   await document.documentElement.requestFullscreen({navigationUI:'hide'});
+   lockLandscape();
+ }catch{
+   lockLandscape();
+   if(manual)flash('Full screen unavailable in this browser');
+ }finally{opening=false;syncFull();resize()}
+}
+for(const b of all('.full'))b.onclick=async()=>{
+ if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
+ else expand(true);
+};
+document.addEventListener('fullscreenchange',()=>{syncFull();resize()});
+syncFull();
 const keys=new Set(),pointers=new Map();
 let stickId=null,jx=0,jz=0,sprint=false;
 function resetStick(){
@@ -88,42 +103,35 @@ function resetStick(){
 function clear(){
  keys.clear();pointers.clear();resetStick();$('fire').classList.remove('firing');
 }
-async function wide(){
- try{
-   if(!document.fullscreenElement&&document.fullscreenEnabled)await document.documentElement.requestFullscreen();
-   if(screen.orientation?.lock)await screen.orientation.lock('landscape');
- }catch{}
- resize();
-}
-$('rotatefull').hidden=!document.fullscreenEnabled&&!screen.orientation?.lock;
-on('rotatefull',wide);
 function resize(){
- w=innerWidth;h=innerHeight;
- const blocked=w<=h;
- if(portrait!==blocked){
-   portrait=blocked;
-   document.body.classList.toggle('portrait',portrait);
-   $('rotate').hidden=!portrait;
-   $('turnnote').textContent=room?.started?'Online match continues while you rotate.':match&&mode==='play'?'Match paused. Rotate to continue.':'Turn on auto-rotate if needed.';
-   inv?.close();stamp=performance.now();acc=0;
- }
- mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||w<=980||h<540;
+ const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
+ const turned=width<height;
+ const widthGame=Math.max(width,height),heightGame=Math.min(width,height);
+ const change=sideways!==turned||widthGame!==w||heightGame!==h;
+ sideways=turned;w=widthGame;h=heightGame;
+ stage.classList.toggle('sideways',sideways);
+ stage.style.width=w+'px';stage.style.height=h+'px';
+ mobile=sideways||matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||w<=980||h<540;
  document.body.classList.toggle('mobile',mobile);
  if(match)match.me.touch=mobile;
- if(!portrait&&renderer){renderer.size(w,h);O.resize(w,h);if(match&&mode!=='home')draw(0)}
- clear();
+ if(renderer){renderer.size(w,h);O.resize(w,h);if(match&&mode!=='home')draw(0)}
+ if(change)clear();
 }
-addEventListener('resize',resize);resize();
+addEventListener('resize',resize);
+addEventListener('pageshow',resize);
+screen.orientation?.addEventListener?.('change',()=>requestAnimationFrame(resize));
+resize();
+if(matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches)lockLandscape();
 let worldId=-1,returnTo='home',onlineResult=false;
 prefs.map=D.slot(prefs.map,3);prefs.gun=D.slot(prefs.gun);prefs.squad=!!prefs.squad;
 const setup=D.setup(prefs,save);
 inv=D.inventory(()=>match,action,()=>$('map').classList.remove('big'));
-function running(){return mode==='play'||!!room?.started&&!!match&&['break','help'].includes(mode)}
+function running(){return mode==='play'||!!room?.started&&!!match&&['break','help','languages'].includes(mode)}
 function show(m){
  mode=m;clear();inv?.close();
- const home=['home','setup','room'].includes(m)||m==='help'&&previous==='home';
+ const home=['home','setup','room'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
- for(const id of ['help','break','score','setup','room'])$(id).hidden=m!==id;
+ for(const id of ['help','break','score','setup','room','languages'])$(id).hidden=m!==id;
  if(!running()){cancelAnimationFrame(loopID);clearInterval(backup);loopID=0}
  if(m==='play')$('map').classList.remove('big');
  if(running()&&!loopID){
@@ -134,9 +142,28 @@ function show(m){
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  $('shade').scrollTop=0;
 }
+function pauseLabels(){
+ if(!match)return;
+ $('pausemap').textContent=match.map.info.name+' · '+t(match.squad?'Squad':'Solo');
+ $('pausedtitle').textContent=t(room?'Match menu':'Paused');
+ $('onlinewarn').hidden=!room;
+ $('break').querySelector('.leave').textContent=t(room?.owner?'End room for all':'Leave match');
+}
+function language(){
+ languageFrom=mode;
+ show('languages');
+}
+for(const b of all('.language'))b.onclick=language;
+on('closeLang',()=>show(languageFrom));
+for(const b of all('#langopts button'))b.onclick=()=>{
+ D.locale.set(b.dataset.lang);
+ stats();syncFull();setup.labels();pauseLabels();
+ if(match)O.localize();
+ show(languageFrom);
+ if(match)draw(0);
+};
 function start(opts={map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed=(Math.random()*4294967296)>>>0){
- if(!room&&portrait)return;
- if(navigator.maxTouchPoints>0&&!document.fullscreenElement&&!portrait)wide();
+ if(!room)expand();
  enable();
  if(!renderer){
   renderer=new D.Surface($('world'));mesh=new D.Mesh(15000);
@@ -148,30 +175,26 @@ function start(opts={map:prefs.map,squad:prefs.squad,guns:[prefs.gun]},me=0,seed
  if(worldId!==match.map.id){world=D.landscape(match.map);worldId=match.map.id}
  O.reset(match.map);$('task').hidden=true;
  $('arena').setAttribute('aria-label',match.map.info.name);
- $('pausemap').textContent=match.map.info.name+' · '+(match.squad?'Squad':'Solo');
- $('pausedtitle').textContent=room?'Match menu':'Paused';
- $('onlinewarn').hidden=!room;
- $('break').querySelector('.leave').textContent=room?.owner?'End room for all':'Leave match';
- if(portrait)$('turnnote').textContent=room?'Online match continues while you rotate.':'Match paused. Rotate to continue.';
+ pauseLabels();
  $('land').hidden=!!room;
- resize();if(!portrait)draw(0);show('play');
+ resize();draw(0);show('play');
 }
 function finish(){
  const win=match.place===1,team=match.squad;
  if(win)prefs.wins++;
  prefs.best=Math.max(prefs.best,match.me.frags);save();stats();
- $('outcome').textContent=win?(team?'Last squad standing':'Last one standing'):(team?'Squad rank':'Match complete');
- $('rank').textContent=win?'Victory':'#'+match.place+' / '+(team?4:16);
- $('cause').textContent=win?(team?'Your squad took ':'You survived ')+match.map.info.name+'.':(team?'Your squad was eliminated.':'Eliminated by '+match.me.killer);
+ $('outcome').textContent=t(win?(team?'Last squad standing':'Last one standing'):(team?'Squad rank':'Match complete'));
+ $('rank').textContent=win?t('Victory'):'#'+match.place+' / '+(team?4:16);
+ $('cause').textContent=win?t(team?'Your squad took {0}.':'You survived {0}.',match.map.info.name):(team?t('Your squad was eliminated.'):t('Eliminated by {0}',t(match.me.killer)));
  $('kstat').textContent=match.me.frags;$('dstat').textContent=Math.round(match.damage);
  $('tstat').textContent=O.time(match.clock);
  onlineResult=!!room;
- $('again').innerHTML=onlineResult?'Multiplayer':'<svg><use href="#chute"/></svg>Play again';
+ $('again').innerHTML=onlineResult?t('Multiplayer'):'<svg><use href="#chute"/></svg>'+t('Play again');
  if(room){const done=room;room=null;done.cb.lost=()=>{};setTimeout(()=>done.close(),650)}
  show('score');
 }
 function pause(){if(mode==='play')show('break')}
-function resume(){if(mode==='break'){enable();show('play')}}
+function resume(){if(mode==='break'){if(mobile)expand();enable();show('play')}}
 function help(){if(mode==='play')pause();previous=mode;show('help')}
 function closeHelp(){show(previous)}
 function map(){if(mode==='play'){inv.close();$('map').classList.toggle('big')}}
@@ -186,26 +209,27 @@ function multi(){cancel();match=null;show('room')}
 function enter(owner){
  const code=$('code').value.replace(/[ -]/g,'').trim().toUpperCase();
  if(!owner&&!/^[A-HJ-NP-Z2-9]{7}$/.test(code)){
-  $('connection').textContent='Enter the seven characters from the host.';return;
+  $('connection').textContent=t('Enter the seven characters from the host.');return;
  }
+ if(!owner)expand();
  enable();$('roomhome').hidden=true;$('waiting').hidden=false;
  $('launch').hidden=!owner;$('launch').disabled=true;$('copy').hidden=!owner;$('players').replaceChildren();
- $('roommap').textContent=owner?D.maps[prefs.map].name+' · '+(prefs.squad?'Squad':'Solo'):'Joining '+code;
+ $('roommap').textContent=owner?D.maps[prefs.map].name+' · '+t(prefs.squad?'Squad':'Solo'):t('Joining {0}',code);
  const r=new D.Room(owner,{...prefs,touch:mobile,code},{
-   status:t=>{if(room===r)$('connection').textContent=t},
-   lost:msg=>{if(room!==r)return;multi();$('connection').textContent=msg},
+   status:msg=>{if(room===r)$('connection').textContent=t(msg)},
+   lost:msg=>{if(room!==r)return;multi();$('connection').textContent=t(msg)},
    roster:(opts,id)=>{
     if(room!==r)return;
     $('launch').disabled=opts.guns.length<2;
-    $('roommap').textContent=D.maps[opts.map].name+' · '+(opts.squad?'Squad':'Solo')+' · '+opts.guns.length+'/4 joined';
+    $('roommap').textContent=D.maps[opts.map].name+' · '+t(opts.squad?'Squad':'Solo')+' · '+t('{0}/4 joined',opts.guns.length);
     const list=$('players');list.replaceChildren();
     for(let i=0;i<4;i++){
      const el=document.createElement('div');
      if(i<opts.guns.length){
-      el.textContent=['Ace','Blaze','Echo','Storm'][i]+(i===id?' · You':'')+(!i?' · Host':'');
+      el.textContent=['Ace','Blaze','Echo','Storm'][i]+(i===id?' · '+t('You'):'')+(!i?' · '+t('Host'):'');
       const sub=document.createElement('small');sub.textContent=D.weapons[opts.guns[i]].name;el.appendChild(sub);
       if(i===id)el.className='you';
-     }else{el.className='empty';el.textContent='Open slot'}
+     }else{el.className='empty';el.textContent=t('Open slot')}
      list.appendChild(el);
     }
    },
@@ -218,7 +242,7 @@ for(const [i,id]of ['level','team','arm'].entries())on(id,()=>configure(i));
 for(const id of ['equip','exitsetup'])on(id,()=>show(returnTo));
 on('friends',multi);on('configroom',()=>configure(0));on('exitroom',home);on('create',()=>enter(true));on('cancelroom',cancel);
 $('joinform').onsubmit=e=>{e.preventDefault();enter(false)};
-on('launch',()=>{enable();room?.launch()});
+on('launch',()=>{expand();enable();room?.launch()});
 on('copy',async()=>{
  if(!room)return;
  try{await navigator.clipboard.writeText(room.code);flash('Room code copied')}
@@ -231,7 +255,7 @@ on('play',()=>start());on('again',()=>onlineResult?multi():start());on('guide',h
 on('pause',pause);on('resume',resume);on('map',map);
 for(const b of all('.leave'))b.onclick=home;
 function action(cmd,k){
- if(mode!=='play'||!match||portrait)return;
+ if(mode!=='play'||!match)return;
  if(['shoot','aim','jump','crouch'].includes(cmd))inv.close();
  if(cmd==='land'){if(!room)match.land();return}
  if(room&&!room.owner)room.action(cmd,k);
@@ -242,13 +266,14 @@ for(const [el,fn] of Object.entries({land:'land',jump:'jump',heal:'heal',reloadg
 function aim(e){
  const drag=pointers.get(e.pointerId);
  if(!drag||mode!=='play')return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ const sx=e.clientX-drag.x,sy=e.clientY-drag.y;
+ const dx=sideways?sy:sx,dy=sideways?-sx:sy;
  drag.x=e.clientX;drag.y=e.clientY;
  const scale=(1-.56*match.zoom)*(drag.touch?2.38/Math.max(352,Math.min(w,h)):.00285);
  match.look(dx*scale,-dy*scale*.77);
 }
 function press(e,isFire){
- if(mode!=='play'||portrait)return;
+ if(mode!=='play')return;
  if(e.target===$('look')&&inv.opened){inv.close();return}
  if(e.target===$('look')&&$('map').classList.contains('big')){map();return}
  if(e.button===2)action('aim');
@@ -271,21 +296,23 @@ for(const id of ['fire','fireleft','look']){
 function steer(e){
  if(e.pointerId!==stickId)return;
  const r=$('stick').getBoundingClientRect(),radius=r.width*.46;
- const x=(e.clientX-r.left-r.width/2)/radius,z=(r.top+r.height/2-e.clientY)/radius;
+ const sx=(e.clientX-r.left-r.width/2)/radius,sy=(e.clientY-r.top-r.height/2)/radius;
+ const x=sideways?sy:sx,z=sideways?sx:-sy;
  const size=Math.hypot(x,z),scale=Math.max(1,size);
  jx=x/scale;jz=z/scale;sprint=size>.93;$('stick').classList.toggle('running',sprint);
  $('nub').style.transform='translate('+jx*radius*.71+'px,'+-jz*radius*.71+'px)';
 }
 $('stick').onpointerdown=e=>{
- if(portrait||stickId!==null||mode!=='play')return;
+ if(stickId!==null||mode!=='play')return;
  e.preventDefault();stickId=e.pointerId;e.currentTarget.setPointerCapture(stickId);steer(e);
 };
 $('stick').onpointermove=steer;
 for(const e of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(e,up,true);
 document.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||portrait)return;
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
  const k=e.code;
+ if(mode==='languages'&&k==='Escape'){show(languageFrom);return}
  if(e.target instanceof HTMLButtonElement&&(k==='Enter'||(mode!=='play'&&k==='Space')))return;
  if(mode==='home'&&k==='Enter'){start();return}
  if(mode==='setup'&&k==='Escape'){show(returnTo);return}
@@ -313,7 +340,7 @@ addEventListener('keydown',e=>{
  if(k==='Enter')action('land');
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',()=>{if(!room&&!portrait)pause();else clear()});
+addEventListener('blur',()=>{if(!room&&!opening)pause();else clear()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!room)pause();else clear()}});
 function draw(dt){
  const g=match,c=D.setCamera(g.camera(),w,h);
@@ -322,7 +349,6 @@ function draw(dt){
 function frame(){
  const now=performance.now(),dt=Math.min(.48,(now-stamp)/1000);
  if(dt<.006||!running())return;stamp=now;
- if(portrait&&!room)return;
  const key=k=>Number(keys.has(k));
  const input={x:jx+key('KeyD')-key('KeyA'),z:jz+key('KeyW')-key('KeyS'),turn:key('ArrowRight')-key('ArrowLeft'),
   tilt:key('ArrowUp')-key('ArrowDown'),fire:keys.has('KeyF')||[...pointers.values()].some(p=>p.fire),
@@ -339,7 +365,7 @@ function frame(){
  else if(room)room.transmit(match,match.events);
  for(const e of match.events)if(e.to===match.index||e.to===-1){O.message(e,match);sound(e)}
  match.events.length=0;
- if(!portrait&&(mode==='play'||match.state==='over'))draw(dt);
+ if(mode==='play'||match.state==='over')draw(dt);
  if(match.state==='over')finish();
 }
 function loop(){if(!running())return;frame();if(running())loopID=requestAnimationFrame(loop)}

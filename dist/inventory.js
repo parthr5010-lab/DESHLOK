@@ -1,24 +1,25 @@
 (function(D){
 'use strict';
+const {t}=D.locale;
 const $=id=>document.getElementById(id);
 const labels={med:'Medkit',band:'Bandage',boost:'Energy drink',vest:'Armor'};
 const icons={med:'med',band:'bandage',boost:'energy',vest:'armor'};
 const colors={med:'#92f6bd',band:'#ffe9bb',boost:'#ffcf48',vest:'#81e7ff'};
 function boxName(g,o){
- if(o.k==='pack')return g.actors[o.owner].team===g.me.team?'Squad crate':'Enemy crate';
- return o.k==='crate'?'Airdrop':'Supply crate';
+ if(o.k==='pack')return t(g.actors[o.owner].team===g.me.team?'Squad crate':'Enemy crate');
+ return t(o.k==='crate'?'Airdrop':'Supply crate');
 }
 function itemInfo(k,qty,m,bag){
  const n=Number(k.slice(-1)),gun=D.weapons[n];
  if(k.startsWith('gun')){
-  const note=bag?(m.wep===n?'In hand':'Equip')+' · '+m.loaded[n]+' / '+m.reserve[n]:
-   m.slots.includes(n)?'Spare · '+(qty-1)+' rds':'Tap to equip';
+  const note=bag?t(m.wep===n?'In hand':'Equip')+' · '+m.loaded[n]+' / '+m.reserve[n]:
+   m.slots.includes(n)?t('Spare')+' · '+(qty-1)+' '+t('rds'):t('Tap to equip');
   return [gun.name+' '+gun.type,note,D.silhouette(n),gun.color];
  }
  const ammo=k.startsWith('ammo');
- const name=ammo?gun.type+' ammo':labels[k];
+ const name=ammo?gun.type+' '+t('ammo'):t(labels[k]);
  const pic='<svg><use href="#'+(ammo?'rounds':icons[k])+'"/></svg>';
- return [name,(bag?(k==='vest'?'Repair':'Use')+' · ':'')+'× '+qty,pic,ammo?'#ffcf76':colors[k]];
+ return [name,(bag?t(k==='vest'?'Repair':'Use')+' · ':'')+'× '+qty,pic,ammo?'#ffcf76':colors[k]];
 }
 function inventory(getGame,act,unmap){
  let panel=null,signature='',prevGame,quick=[],activeIndex=0,near=[],lastPrompt='';
@@ -62,11 +63,11 @@ function inventory(getGame,act,unmap){
   activeIndex=quick.indexOf(m.wep);
   for(let i=0;i<2;i++){
     const n=quick[i],button=$('slot'+i),gun=D.weapons[n],active=n===m.wep;
-    const stamp=[n,active,m.loaded[n],m.reserve[n]].join(',');
+    const stamp=[D.locale.lang,n,active,m.loaded[n],m.reserve[n]].join(',');
     if(button.dataset.display===stamp)continue;
     button.dataset.display=stamp;
     button.setAttribute('aria-pressed',active);
-    button.setAttribute('aria-label','Equip '+gun.name+' '+gun.type+' · '+m.loaded[n]+' / '+m.reserve[n]);
+    button.setAttribute('aria-label',t('Equip')+' '+gun.name+' '+gun.type+' · '+m.loaded[n]+' / '+m.reserve[n]);
     button.children[0].textContent=gun.name;
     button.children[1].innerHTML=D.silhouette(n);
     button.children[2].innerHTML=Number(m.loaded[n])+'<small> / '+Number(m.reserve[n])+'</small>';
@@ -81,7 +82,7 @@ function inventory(getGame,act,unmap){
   const m=g.me,first=near[0];
   open.hidden=!first||!!panel;
   if(!open.hidden){
-   const title=boxName(g,first)+' · '+Math.ceil(D.dist(m,first))+' m';
+   const title=boxName(g,first)+' · '+Math.ceil(D.dist(m,first))+' '+t('m');
    if(lastPrompt!==title){open.querySelector('small').textContent=title;lastPrompt=title}
    open.classList.toggle('fallen',first.k==='pack');
   }
@@ -94,8 +95,8 @@ function inventory(getGame,act,unmap){
   signature=stamp;
   inv.hidden=false;$('takeall').hidden=own;$('nextbox').hidden=own||near.length<2;
   inv.querySelector('header use').setAttribute('href',own?'#packicon':'#caseicon');
-  $('invname').textContent=own?'Backpack':boxName(g,panel);
-  $('invmeta').textContent=own?m.slots.length+' weapons · Tap to use':(panel.k==='pack'?g.actors[panel.owner].name+' · ':'')+entries.length+' items';
+  $('invname').textContent=own?t('Backpack'):boxName(g,panel);
+  $('invmeta').textContent=own?t('{0} weapons · Tap to use',m.slots.length):(panel.k==='pack'?g.actors[panel.owner].name+' · ':'')+t(entries.length===1?'{0} item':'{0} items',entries.length);
   const scroll=list.scrollTop;
   list.replaceChildren();
   for(const [k,qty] of entries){

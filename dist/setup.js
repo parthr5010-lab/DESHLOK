@@ -1,5 +1,6 @@
 (function(D){
 'use strict';
+const {t}=D.locale;
 const $=id=>document.getElementById(id);
 const gunPaths=[
  'M2 13h12l4-4h11V7h21v3h20v2h23v3H68v2H46l2 9h-8l-4-9h-6l-4 8h-5l2-9-7 1-14 5zM35 2h10v4H35z',
@@ -30,10 +31,10 @@ function setup(prefs,apply){
  const tabs=document.querySelectorAll('.tabs button');
  function labels(){
   $('levelname').textContent=D.maps[prefs.map].name;
-  $('teamname').textContent=prefs.squad?'Squad':'Solo';
+  $('teamname').textContent=t(prefs.squad?'Squad':'Solo');
   const gun=D.weapons[prefs.gun];
   $('armname').textContent=gun.name+' '+gun.type;
-  $('configroom').firstElementChild.textContent=D.maps[prefs.map].name+'  ·  '+(prefs.squad?'Squad':'Solo')+'  ·  '+gun.name;
+  $('configroom').firstElementChild.textContent=D.maps[prefs.map].name+'  ·  '+t(prefs.squad?'Squad':'Solo')+'  ·  '+gun.name;
  }
  function choose(tab){
   const box=$('choices');box.replaceChildren();box.className=['maps','modes','weapons'][tab];
@@ -44,13 +45,13 @@ function setup(prefs,apply){
     const b=document.createElement('button');b.className='option';b.setAttribute('aria-pressed',i===current);
     if(tab===0){
      b.appendChild(preview(i));
-     b.insertAdjacentHTML('beforeend','<div><small>'+item.hint+'</small><strong>'+item.name+'</strong><p>'+item.sub+'</p></div>');
+     b.insertAdjacentHTML('beforeend','<div><small>'+t(item.hint)+'</small><strong>'+item.name+'</strong><p>'+t(item.sub)+'</p></div>');
     }else if(tab===1){
      const hero='<svg><use href="#man"/></svg>';
-     b.innerHTML='<span class="teamicon">'+hero.repeat(i?4:1)+'</span><div><strong>'+item+'</strong><p>'+(i?'Four teams of four. Friends join your squad.':'Every player for themselves. Last survivor wins.')+'</p></div>';
+     b.innerHTML='<span class="teamicon">'+hero.repeat(i?4:1)+'</span><div><strong>'+t(item)+'</strong><p>'+t(i?'Four teams of four. Friends join your squad.':'Every player for themselves. Last survivor wins.')+'</p></div>';
     }else{
      b.style.setProperty('--paint',item.color);
-     b.innerHTML='<div class="gunart">'+silhouette(i)+'</div><div><strong>'+item.name+' <em>'+item.type+'</em></strong><p>'+item.desc+'</p><small>'+item.damage+' DMG  ·  '+item.cap+' RDS  ·  '+item.range+' M</small></div>';
+     b.innerHTML='<div class="gunart">'+silhouette(i)+'</div><div><strong>'+item.name+' <em>'+item.type+'</em></strong><p>'+t(item.desc)+'</p><small>'+item.damage+' '+t('DMG')+'  ·  '+item.cap+' '+t('RDS')+'  ·  '+item.range+' '+t('M')+'</small></div>';
     }
     b.onclick=()=>{
       if(tab===0)prefs.map=i;else if(tab===1)prefs.squad=i===1;else prefs.gun=i;

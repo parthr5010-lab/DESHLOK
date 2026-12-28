@@ -1,0 +1,11 @@
+{
+  "name": "Dropline · Battle Royale",
+  "short_name": "Dropline",
+  "start_url": "./",
+  "scope": "./",
+  "orientation": "landscape",
+  "display": "fullscreen",
+  "background_color": "#081d29",
+  "theme_color": "#081d29",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}

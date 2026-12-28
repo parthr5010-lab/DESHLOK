@@ -1,5 +1,6 @@
 (function(D){
 'use strict';
+const tr=D.locale.t;
 const {cos,sin,angle,atan,clamp,dist,PI,TAU}=D;
 const $=id=>document.getElementById(id),label=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
 const arc=(ctx,x,y,r,col,fill=false,width=1,start=0,end=TAU)=>{
@@ -37,7 +38,7 @@ function minimap(g,t){
  arc(c,M(z.x),N(z.z),z.r*2.67,'#89faff',false,big?3:7);
  if(big){
   c.textAlign='center';c.font='700 18px Space, sans-serif';c.lineWidth=4;c.strokeStyle='#132535a6';c.fillStyle='white';
-  for(const [n,x,z] of g.map.places){c.strokeText(n,M(x),N(z));c.fillText(n,M(x),N(z))}
+  for(const [n,x,z] of g.map.places){c.strokeText(tr(n),M(x),N(z));c.fillText(tr(n),M(x),N(z))}
  }
  for(const o of g.map.pickups){
    if(!o.live||!o.items)continue;
@@ -172,12 +173,12 @@ function sights(g,cam){
      c.save();c.translate(p.x,p.y);
      c.shadowColor='#03121a';c.shadowBlur=3;c.lineJoin='round';
      line(c,-5,-4,0,0,tone,2.5);line(c,0,0,5,-4,tone,2.5);
-     if(d<9){c.fillStyle=tone;c.fillText(D.boxName(g,o)+'  '+Math.ceil(d)+'m',0,-9)}
+     if(d<9){c.fillStyle=tone;c.fillText(D.boxName(g,o)+'  '+Math.ceil(d)+tr('m'),0,-9)}
      c.restore();continue;
    }
    if(d>6||!g.map.clear(g.me,{x:o.x,z:o.z,y:0})||g.zoom>.2)continue;
    const p=D.project(cam,o.x,1.26,o.z);if(!p||p.d<1)continue;
-   const name=o.k.startsWith('gun')?D.weapons[Number(o.k.slice(3))].name:{vest:'Armor',med:'Medkit',band:'Bandage',boost:'Energy',ammo:'Ammo'}[o.k];
+   const name=tr(o.k.startsWith('gun')?D.weapons[Number(o.k.slice(3))].name:{vest:'Armor',med:'Medkit',band:'Bandage',boost:'Energy',ammo:'Ammo'}[o.k]);
    const size=c.measureText(name).width+12;c.fillStyle='#071b2ab8';c.fillRect(p.x-size/2,p.y-14,size,19);c.fillStyle='#fff';c.fillText(name,p.x,p.y);
   }
   c.restore()
@@ -188,17 +189,17 @@ function status(g,dt){
  const m=g.me,landing=g.state==='landing';
  $('landing').hidden=!landing;$('ground').hidden=landing||!m.alive;$('stick').toggleAttribute('inert',!m.alive);
  $('stick').style.visibility=m.alive?'visible':'hidden';
- $('watch').hidden=!!m.alive;if(!m.alive)label('watch','Spectating · '+g.view.name);
+ $('watch').hidden=!!m.alive;if(!m.alive)label('watch',tr('Spectating · {0}',g.view.name));
  const sb=$('squadbar');sb.hidden=!g.squad;
  if(g.squad){
-   const rows=g.actors.filter(a=>a!==m&&a.team===m.team).map(a=>'<div><em>'+ (a.i+1) +'</em>'+a.name+'<span>'+(a.alive?Math.ceil(a.hp):'OUT')+'</span><i style="width:'+Math.ceil(a.hp)+'%"></i></div>').join('');
+   const rows=g.actors.filter(a=>a!==m&&a.team===m.team).map(a=>'<div><em>'+ (a.i+1) +'</em>'+a.name+'<span>'+(a.alive?Math.ceil(a.hp):tr('OUT'))+'</span><i style="width:'+Math.ceil(a.hp)+'%"></i></div>').join('');
    if(sb.dataset.state!==rows){sb.dataset.state=rows;sb.innerHTML=rows}
  }
  label('left',g.left);label('kills',m.frags);
- if(landing)label('alt',Math.ceil(m.y)+' m  ·  '+g.map.info.name);
+ if(landing)label('alt',Math.ceil(m.y)+' '+tr('m')+'  ·  '+g.map.info.name);
  else{
   const hp=Math.ceil(m.hp),armor=Math.ceil(m.armor);
-  label('hp',hp);label('vest',armor);label('meds',m.stock[0]);label('bands',m.stock[1]);label('boosts',m.boost>0?Math.ceil(m.boost)+'s':m.stock[2]);
+  label('hp',hp);label('vest',armor);label('meds',m.stock[0]);label('bands',m.stock[1]);label('boosts',m.boost>0?Math.ceil(m.boost)+tr('s'):m.stock[2]);
   $('boostbtn').classList.toggle('active',m.boost>0);
   ['heal','bandbtn','boostbtn'].forEach((id,i)=>$(id).classList.toggle('empty',!m.stock[i]&&!(i===2&&m.boost)));
   $('hpbar').style.width=hp+'%';$('hpbar').style.color=hp<30?'#ff553e':'#f9fcff';
@@ -207,23 +208,24 @@ function status(g,dt){
   $('reloadgun').classList.toggle('active',!!m.reloading);
   $('scopebtn').classList.toggle('active',g.ads);
   $('task').hidden=!g.healing&&!g.reloading;
-  if(!$('task').hidden)label('task',g.healing?D.aid[m.supply].name+' '+g.healing.toFixed(1)+'s':'Reloading');
+  if(!$('task').hidden)label('task',g.healing?tr(D.aid[m.supply].name)+' '+g.healing.toFixed(1)+tr('s'):tr('Reloading'));
  }
  $('zone').classList.toggle('danger',g.danger>0);
- const text=g.danger>0?Math.ceil(g.danger)+' m':landing?'Landing':(g.closing?'Move ':'Zone ')+time(g.until);
+ const text=g.danger>0?Math.ceil(g.danger)+' '+tr('m'):landing?tr('Landing'):tr(g.closing?'Move':'Zone')+' '+time(g.until);
  const s=$('zone').lastElementChild;if(s.textContent!==text)s.textContent=text;
  $('bearing').style.transform='rotate('+(atan(g.zone.x-m.x,g.zone.z-m.z)-m.yaw)+'rad)';
  noteTime-=dt;if(noteTime<=0)$('note').hidden=true;
- logs=logs.filter(l=>l.t>g.clock);label('feed',logs.map(l=>l.text).join('\n'));
+ logs=logs.filter(l=>l.t>g.clock);label('feed',logs.map(l=>l.text.replace(/^The zone/,tr('The zone'))).join('\n'));
 }
 function message(e,g){
  if(e.type==='feed'){
   logs.unshift({text:e.text,t:g.clock+3.35});logs.length=Math.min(3,logs.length);
  }else if(e.type==='notice'||e.type==='frag'){
   const el=$('note');noteTime=e.type==='frag'?1.9:2.35;
-  el.firstElementChild.textContent=e.type==='frag'?'Eliminated '+e.name:e.text;el.lastElementChild.textContent=e.detail||'';
+  el.firstElementChild.textContent=e.type==='frag'?tr('Eliminated {0}',e.name):D.locale.notice(e.text);el.lastElementChild.textContent=D.locale.notice(e.detail);
   el.hidden=false;
  }
 }
-D.overlay={resize,skybox,sights,status,message,reset,time};
+function localize(){lastMap=-1;noteTime=0;$('note').hidden=true}
+D.overlay={localize,resize,skybox,sights,status,message,reset,time};
 })(globalThis.Drop);

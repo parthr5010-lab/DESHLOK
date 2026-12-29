@@ -143,6 +143,10 @@ console.log('Concurrent 4v4 protocol seats, synchronized drops, squad-only messa
  const remote=await req(402,poll);
  assert.deepEqual(remote.frame.cars,advanced.frame.cars);
  Drop.restore(session,remote.frame);assert.equal(session.map.rides[target.id].driver,0);
+ time+=4300;
+ const delayed=await req(402,poll);
+ assert(delayed.frame.cars[0][6]<advanced.frame.cars[0][6],'slow sync discarded valid throttle');
+ assert.equal(delayed.frame.cars[0][4],0,'stale input must brake');
  await req(401,{...poll,seq:4,actions:[['ride']]});
  time+=500;
  const left=await req(402,poll);assert.equal(left.frame.cars[0][7],-1);assert.equal(left.frame.actors[0][24],-1);

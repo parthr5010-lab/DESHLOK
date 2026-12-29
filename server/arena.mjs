@@ -64,8 +64,9 @@ function saveWorld(room,g){
 function play(room,g,id,p,now){
  const player=room.seats[id];
  const elapsed=Math.max(0,Math.min(3000,now-room.tick));
- let steps=Math.floor(elapsed*30/1000);
- if(now-room.tick>3000)room.tick=now-elapsed;
+ const steps=Math.floor(elapsed*30/1000),stalled=now-room.tick>3000;
+ // Simulate the beginning of the gap while the last input was still valid.
+ // Skipping ahead first discarded even a short tap on slow links.
  const controls=room.seats.map(s=>s.controls);
  for(const [i,s] of room.seats.entries()){
   if(now-s.at>MAX_IDLE||i===id&&p.op==='leave')s.left=true;
@@ -77,6 +78,7 @@ function play(room,g,id,p,now){
   for(let n=0;n<controls.length;n++)if(room.tick-room.seats[n].lastInput>475)controls[n]={};
   g.step(1/30,controls[0],controls);
  }
+ if(stalled)room.tick=now;
  if(g.state==='over'||player.left||!g.actors[id].alive)return;
  if(!bounded(p.seq,Number.MAX_SAFE_INTEGER)||p.seq<=player.actions)return;
  player.actions=p.seq;

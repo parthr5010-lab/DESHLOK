@@ -42,6 +42,10 @@ Version 13 moves the existing car mesh into the dynamic scene. Every sector has 
 
 Chrome preview on Kankaria verified a marked jump, boarding, acceleration to 33 km/h and exit. Cloud Chrome showed 12–14 FPS in this check. The Node suite covers 79 sectors, blocked boarding, driver handoff, vehicle destruction, dismounting, movement, bot driving and HTTP checkpoint recovery between clients. The live version 12 test repeated the eight-client flight and victory with several seconds per response.
 
+## High-latency input fix
+
+On live v13 a player could board a car but the second client did not see the expected movement. The room clock advanced past the entire valid input interval when a request arrived more than three seconds late. The server now simulates the first three seconds of the gap and expires controls after 475 ms. A 4.3-second SQL regression case checks both movement and automatic braking. This preserves a short input during a stall. Network latency remains an open issue.
+
 ## Open work
 
 1. Improve facial motion and skinning, fabric and hair shading, pose blending, impact reactions and collision. Full skeletal deformation and photorealism are outstanding.

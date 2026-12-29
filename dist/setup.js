@@ -93,10 +93,10 @@ function setup(prefs,apply){
   ensure(row.id).then(d=>{if(current()===row)draw(canvas.getContext('2d'),d,164)}).catch(()=>{if(current()===row)$('coordTag').textContent='Map unavailable · Retry'});
  }
  function select(row){
-  const ticket=++turn,ctx=$('streetGrid').getContext('2d');
+  const ticket=++turn,ctx=$('streetGrid').getContext('2d');$('mapData').style.visibility='';
   $('equip').disabled=true;
   $('mapError').textContent=t('Loading battleground…');$('mapError').hidden=false;
-  $('regionLabel').textContent=row.state+' · 2 × 2 km';
+  $('regionLabel').textContent=row.state+' · '+row.district+' · 2 × 2 km';
   $('locationName').textContent=row.city+' / '+row.poi;
   $('ll').textContent=row.lat.toFixed(5)+'° N  '+row.lon.toFixed(5)+'° E';
   $('coverage').textContent=t('{0} road sections · {1} buildings',row.roads,row.buildings)+' · '+row.stamp+' '+String.fromCharCode(10)+(row.buildings<150?t('Sparse building data.')+' ':row.mapped>row.buildings?t('Some buildings omitted.')+' ':'')+t('Partial coverage. Estimated heights and façades. Flat play area.');
@@ -121,11 +121,19 @@ function setup(prefs,apply){
    };img.src='data:image/jpeg;base64,'+g.sat[0];
   }).catch(()=>{if(turn===ticket)$('mapError').textContent='Map unavailable · Select again'});
  }
- const region=$('region'),search=$('searchSector');
+ const region=$('region'),district=$('district'),search=$('searchSector');
+ function divisions(){
+  district.replaceChildren(new Option(t('All districts'),''));
+  const options=rows.filter(r=>!region.value||r.state===region.value);
+  for(const name of [...new Set(options.map(r=>r.district))].sort())district.add(new Option(name,name));
+ }
  function filter(){
   const q=search.value.trim().toLowerCase(),list=$('towns');list.replaceChildren();
   for(const r of rows){
-   if(region.value&&r.state!==region.value||![r.state,r.city,r.poi,r.code].join(' ').toLowerCase().includes(q))continue;
+   if(region.value&&r.state!==region.value||district.value&&r.district!==district.value)continue;
+   const keywords=[r.state,r.city,r.district,r.poi,r.code,r.poi==='Village'?'village':null,
+    r.id==='ahmedabad-kankaria-lake'?'Kankaria BRTS Nagina Wadi કાંકરિયા कांकरिया':r.id==='ahmedabad-atal-bridge'?'Sabarmati Riverfront અટલ':r.id==='ahmedabad-university-road'?'BRTS':''].join(' ').toLowerCase();
+   if(!q.split(/\s+/).every(word=>keywords.includes(word)))continue;
    const b=document.createElement('button');b.dataset.id=r.id;b.type='button';
    b.append(Object.assign(document.createElement('strong'),{textContent:r.city}),Object.assign(document.createElement('small'),{textContent:r.poi+' · '+r.code}));
    b.setAttribute('aria-pressed',r.id===prefs.arena);b.onclick=()=>select(r);list.append(b)
@@ -133,8 +141,19 @@ function setup(prefs,apply){
   if(!list.childElementCount)list.textContent=t('No matching sector');
   list.scrollTop=0;
  }
- region.onchange=()=>{search.value='';filter();if($('towns').firstElementChild)$('towns').firstElementChild.click()};
- search.oninput=()=>{region.value='';filter()};
+ function refilter(){
+  filter();
+  const list=$('towns');
+  const first=list.querySelector('[aria-pressed=true]')||list.firstElementChild;
+  if(first)first.click();
+  else{
+   turn++;$('equip').disabled=true;$('mapError').hidden=false;$('mapError').textContent=t('No matching sector');
+   $('streetGrid').getContext('2d').clearRect(0,0,640,640);$('mapData').style.visibility='hidden';
+  }
+ }
+ region.onchange=()=>{search.value='';divisions();refilter()};
+ district.onchange=()=>{search.value='';refilter()};
+ search.oninput=refilter;
  function choose(tab){
   turn++;$('equip').textContent=t('Done');$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
   const box=$('choices');box.replaceChildren();box.hidden=tab===0;box.className=['maps','modes','weapons'][tab];
@@ -142,7 +161,7 @@ function setup(prefs,apply){
   if(tab===0){
    region.replaceChildren(new Option(t('All of India'),''));
    for(const state of [...new Set(rows.map(r=>r.state))].sort())region.add(new Option(state,state));
-   search.value='';filter();select(current());
+   search.value='';divisions();filter();select(current());
    const active=$('towns').querySelector('[aria-pressed=true]');if(active)$('towns').scrollTop=active.offsetTop-$('towns').offsetTop;
    return;
   }

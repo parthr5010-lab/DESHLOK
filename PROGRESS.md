@@ -12,9 +12,13 @@ Continues the private GitHub history at 4302299 and production version 7. The ex
 - Solo training has eleven explicitly labelled bots. Difficulty changes response, sight and accuracy. Bots jump, steer, scavenge, seek cover, move towards safety, heal and fight. They do not drive. Training never enters matchmaking or updates online results.
 - Rendering now adapts internal resolution to recent frame times. The HUD shows measured FPS. No device-specific frame rate is guaranteed.
 
+## Map expansion
+
+The original 78 map files are byte-identical to version 8. Added Ahmedabad · Kankaria Lake with an OSM shoreline, BRTS and the lakeside walkway, 488 road sections, 1,734 building footprints and new elevation and satellite data. Nagina Wadi garden props and paving are reconstructed. Select a district or search for a city, village or landmark. The 79 sectors cover parts of 36 states and union territories. The filter includes 34 Gujarat districts. The cache holds at most four sector data files and refreshes recently viewed entries.
+
 ## Verification
 
-Node 24 checks cover 12 legacy configurations, 78 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. The new renderer still needs physical phone measurements.
+Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. The new renderer still needs physical phone measurements.
 
 ## Open work
 

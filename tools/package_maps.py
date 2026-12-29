@@ -18,6 +18,7 @@ def tile2sea(d):
   if (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x)<0 and g.area<3999999:ans.append(flatten(g.exterior)[:-2])
  return ans
 def pack():
+ districts={a:b for a,b in (line.strip().split('|') for line in Path('data/districts.tsv').read_text().splitlines())}
  rows=[]
  for s in sites():
   path=out/(s['id']+'.json')
@@ -30,7 +31,7 @@ def pack():
    if 'sat' in meta:
     file,x,y=meta['sat']
     d['sat']=[base64.b64encode((sat/file).read_bytes()).decode(),x,y]
-  row=dict(s,stamp=d['stamp'],roads=len(d['roads']),buildings=len(d['b']),mapped=d['mapped'],water=len(d['water'])+len(d['sea']),sat='sat' in d,terrain='heights' in d)
+  row=dict(s,district=districts[s['city']],stamp=d['stamp'],roads=len(d['roads']),buildings=len(d['b']),mapped=d['mapped'],water=len(d['water'])+len(d['sea']),sat='sat' in d,terrain='heights' in d)
   rows.append(row)
   assert row['roads'] and d['id']==s['id']
   path.write_text(json.dumps(d,separators=(',',':'),ensure_ascii=False))

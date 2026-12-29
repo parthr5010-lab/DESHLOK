@@ -11,6 +11,10 @@ for(const [n,row] of Battlefields.entries()){
  assert(g.map.safe.length>0&&g.map.pickups.length>0,row.id);
  assert.equal(g.map.homes.length,geo.b.length);
  const [lat,lon]=D.India.gps(geo,0,0);assert(lat===row.lat&&lon===row.lon);
+ if(row.id==='ahmedabad-kankaria-lake'){
+  assert(g.map.wetAt(122,0)&&!g.map.wetAt(-20,-10)&&!g.map.wetAt(-19,-158));
+  assert(g.map.places.some(a=>a[0]==='Nagina Wadi')&&g.map.pickups.some(o=>o.x===2&&o.z===12));
+ }
  const check=()=>{
   const cam=D.setCamera(g.camera(),854,384);
   const mesh=D.landscape(g.map,cam,false);

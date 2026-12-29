@@ -6,10 +6,13 @@ const teamName=n=>n===4?'Squad':n===2?'Duo':'Solo';
 const tile=id=>table.get(id);
 function ensure(id){
  if(!tile(id))return Promise.reject(Error('Unknown sector'));
- if(loaded.has(id))return Promise.resolve(loaded.get(id));
+ if(loaded.has(id)){
+  const data=loaded.get(id);loaded.delete(id);loaded.set(id,data);
+  return Promise.resolve(data);
+ }
  if(pending.has(id))return pending.get(id);
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),18500);
- const promise=fetch('maps/'+id+'.json?v=7',{signal:abort.signal}).then(res=>{
+ const promise=fetch('maps/'+id+'.json?v='+tile(id).stamp,{signal:abort.signal}).then(res=>{
   if(!res.ok)throw Error('Unavailable sector');return res.json()
  }).then(g=>{
   if(g.id!==id||g.roads.length!==tile(id).roads||g.b.length!==tile(id).buildings)throw Error('Sector mismatch');
@@ -63,6 +66,11 @@ function makeMap(map,g){
  }
  map.wetAt=(x,z)=>map.lakes.some(a=>inside(a,x,z))&&!map.bridges.some(s=>onLine(x,z,s,s.w*.5+.35));
  if(g.id==='ahmedabad-atal-bridge')map.places=[['Atal Bridge',10,-8],['Sardar Bridge',-95,-580],['Ellis Bridge',-16,664],['Riverfront',-244,80]];
+ if(g.id==='ahmedabad-kankaria-lake'){
+  // The inlet and walkway follow the mapped shoreline. Garden dressing is illustrative.
+  map.places=[['Nagina Wadi',-20,-10],['Lakefront',-230,-224],['BRTS Route',488,-994],['Anupam Bridge',771,120]];
+  map.signs.push({x:-19,z:-274,y:2.4,text:'નગીના વાડી • Nagina Wadi',style:'road'});
+ }
  for(const s of [...points.values()].sort((a,b)=>b.l-a.l)){
   if(map.places.length>=6)break;
   if(s.name.length>26||Math.max(Math.abs(s.cx),Math.abs(s.cz))>850||map.places.some(([,x,z])=>len(x-s.cx,z-s.cz)<415))continue;
@@ -131,6 +139,18 @@ function makeMap(map,g){
   for(let j=0;j<35&&map.trees.length<490;j++){
    const u=x+rand()*155-77,v=z+rand()*155-77;
    if(inside(p,u,v)&&viable(u,v,.32))map.trees.push([u,v,4+rand()*7]);
+  }
+ }
+ if(g.id==='ahmedabad-kankaria-lake'){
+  for(const k of [-1,1]){
+   for(let i=0;i<9;i++){
+    const x=-19+k*6.9,z=-65-i*22;
+    if(!viable(x,z,.5))continue;
+    map.lanterns.push(map.block('lamp',x,z,.22,.22,5.45,k));
+   }
+   for(let j=0;j<6;j++)map.trees.push([-16+k*35,-28+j*14,5+j%3]);
+   const x=-20+k*22;
+   if(viable(x,12,1))map.pickups.push({x,z:12,k:'case',live:true});
   }
  }
  map.safe=samples.filter(s=>viable(s.cx,s.cz,1.4)).map(s=>({x:s.cx,z:s.cz}));

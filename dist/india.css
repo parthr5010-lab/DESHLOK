@@ -137,3 +137,7 @@
 #practiceFlag{top:calc(var(--py) + clamp(34px,8.5cqh,50px));left:var(--px);font-size:clamp(12px,1.18cqw,16px);padding:3px 8px}
 #practiceFlag:not([hidden])~#feed{margin-top:26px}
 @container(max-width:735px){#fps{position:absolute;top:0;left:100%;background:#051a24b0;white-space:nowrap;padding:4px}}
+
+.areaFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+#atlas .areaFilters select{padding-inline:5px;text-overflow:ellipsis}
+@container (max-width:1000px){.areaFilters{grid-template-columns:1fr;gap:4px}#atlas .areaFilters select{height:30px}.catalogue{gap:4px}}

@@ -3,6 +3,9 @@ require('../dist/locations.js');
 const rows=global.Battlefields;
 assert.equal(new Set(rows.map(s=>s.code)).size,36);
 assert.equal(new Set(rows.map(s=>s.id)).size,rows.length);
+assert(rows.every(r=>r.district?.length));
+assert.equal(new Set(rows.filter(r=>r.code==='GJ').map(r=>r.district)).size,34);
+assert(rows.find(r=>r.id==='ahmedabad-kankaria-lake'));
 let roads=0,buildings=0;
 for(const s of rows){
  const d=require('../dist/maps/'+s.id+'.json');
@@ -16,6 +19,11 @@ for(const s of rows){
  if(d.id==='ahmedabad-atal-bridge'){
   assert(d.roads.some(r=>r[1]&&r[2].includes('Atal')&&r[3][0]<-135&&r[3].at(-2)>155));
   assert(d.roads.some(r=>r[2].includes('Riverfront'))&&d.water.length)
+ }
+ if(s.id==='ahmedabad-kankaria-lake'){
+  assert.equal(s.district,'Ahmedabad');
+  assert(d.water.some(p=>p.length>=100));
+  assert(d.roads.some(a=>a[2]==='Kankaria Lake Front Walkway')&&d.roads.some(a=>a[2]==='BRTS Route'));
  }
  roads+=s.roads; buildings+=s.buildings;
 }

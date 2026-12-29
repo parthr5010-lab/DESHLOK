@@ -20,3 +20,7 @@ node tests/geography.cjs
 ```
 
 Fresh upstream data may differ. Only selected map files are fetched by the game. No device geolocation, passwords or map API tokens are required.
+
+## Kankaria and district selector
+
+The 79th sector uses the Geofabrik western-zone extract dated 2026-12-27. The lake perimeter, access corridor, pedestrian loop, nearby roads and BRTS alignments are mapped. Lamps, paving, garden details, signs and supplies are reconstructed. The district table groups playable sector centres for search. It contains no survey boundaries. A sector can cross a district line. See [Vav-Tharad district history](https://s3500e75a036dc2d7d2fec5da1b71d36cc.s3waas.gov.in/about-district/history/) and [Mahisagar district history](https://mahisagar.dcourts.gov.in/about-department/history/).

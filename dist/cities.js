@@ -128,6 +128,23 @@ function landscape(map,cam,gpu){
   }
  }
  m.set();m.mat=0;
+ if(g.id==='ahmedabad-kankaria-lake'&&near(-19,-125,190)){
+  // Walkway and garden surfaces use the dry corridor cut out of the OSM lake polygon.
+  m.set();m.mat=2;strip(m,-19,-153,11,218,.012,0xc49e77);
+  for(const k of [-1,1]){
+   strip(m,-19+k*5.2,-153,.32,216,.023,0xfce7c1);
+   for(let i=0;i<4;i++)strip(m,-17+k*31,-23+i*21,15,16,.018,0x588044);
+  }
+  m.mat=0;
+  if(!mid){
+   for(let j=0;j<73;j++)strip(m,-19,-45-j*3,10,.065,.022,0x826c5a);
+   for(const k of [-1,1])for(let j=0;j<5;j++){
+    const x=-16+k*22,z=-22+15*j;
+    m.box(x,.18,z,1.7,.34,1.7,0x9b7154);
+    m.taper(x,.34,z,.7,.72,.53,0x58723b,8);
+   }
+  }
+ }
  for(const h of map.homes){
   const {x,z,p,edges,style}=h,y=h.h;if(!near(x,z,85))continue;
   const range=len(cx-x,cz-z),close=!mid&&range<103;

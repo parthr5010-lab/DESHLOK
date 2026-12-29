@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-for(const file of ['brand','locations','island','india','match','render','wardrobe','scenery','cities','actors','network'])require('../dist/'+file+'.js');
+for(const file of ['brand','locations','island','india','vehicles','match','render','wardrobe','scenery','cities','actors','network'])require('../dist/'+file+'.js');
 const D=global.Drop;
 const start=performance.now();
 let tris=0,maxWall=0;
@@ -10,6 +10,8 @@ for(const [n,row] of Battlefields.entries()){
  assert(g.actors.length===guns.length&&g.actors.every(a=>a.human)&&g.teams===2);
  assert(g.map.safe.length>0&&g.map.pickups.length>0,row.id);
  assert.equal(g.map.homes.length,geo.b.length);
+ assert(g.map.rides.length>0&&g.map.rides.every(c=>!g.map.wetAt(c.x,c.z)&&c.driver===-1&&c.passenger===-1&&c.plates.every(p=>p.text.startsWith(geo.code))));
+ assert(g.map.rides.some(c=>D.Cars.clear(g,c,c.x,c.z,c.a)),row.id+' has no accessible car');
  const [lat,lon]=D.India.gps(geo,0,0);assert(lat===row.lat&&lon===row.lon);
  if(row.id==='ahmedabad-kankaria-lake'){
   assert(g.map.wetAt(122,0)&&!g.map.wetAt(-20,-10)&&!g.map.wetAt(-19,-158));

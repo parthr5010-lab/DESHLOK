@@ -8,7 +8,7 @@ const levels=[
  {range:135,turn:5.2,scatter:.022,think:.17,wait:.17}
 ];
 function sight(g,a,b,limit){
- return b!==a&&b.alive&&!b.air&&b.team!==a.team&&dist(a,b)<limit&&g.map.clear(a,b);
+ return b!==a&&b.ride<0&&b.alive&&!b.air&&b.team!==a.team&&dist(a,b)<limit&&g.map.clear(a,b);
 }
 function plan(g,a,brain,l){
  const map=g.map,weapon=g.gun,enemy=g.actors.filter(b=>sight(g,a,b,l.range)).sort((u,v)=>dist(a,u)-dist(a,v))[0];
@@ -46,9 +46,44 @@ function plan(g,a,brain,l){
   brain.goal=target&&dist(target,z)<r?target:map.near(z.x+(g.r()-.5)*r,z.z+(g.r()-.5)*r,.7);
   brain.cover=false;
  }
+ // Seek a nearby unoccupied car for a long rotation. Keep the actual goal separate.
+ brain.car=null;
+ if(!enemy&&a.wep>=0&&!a.healing&&brain.goal&&dist(a,brain.goal)>100&&g.skyTime>=(brain.retry||0)){
+  let range=65;
+  for(const c of map.rides){
+   const d=dist(c,a);
+   if(d>=range||!c.hp||!c.fuel||c.driver>=0||map.cast(a.x,1,a.z,c.x-a.x,0,c.z-a.z,1,null,c)<.998)continue;
+   brain.car=c;range=d;
+  }
+ }
  brain.lastEnemy=enemy;
  brain.error=(g.r()-.5)*2*l.scatter;
  if(g.r()<.15)a.side*=-1;
+}
+function wheel(g,a,b,dt){
+ const c=g.map.rides[a.ride],target=a.danger>0?g.zone:b.goal||g.zone;
+ const yaw=angle(atan(target.x-a.x,target.z-a.z)-c.a);
+ const range=dist(a,target);
+ b.scan-=dt;
+ if(b.scan<=0){
+  b.scan=.25;
+  if(range<18||g.actors.some(p=>p.alive&&!p.air&&p.ride<0&&p.team!==a.team&&dist(p,a)<26&&
+     g.map.cast(a.x,1.35,a.z,p.x-a.x,0,p.z-a.z,1,null,c)>.99))a.parking=true;
+  // Test the route ahead before steering around a bend or a blocked street.
+  const d=clamp(c.speed*.65,4,12);
+  b.steer=undefined;
+  for(const k of [0,.62,-.62,1,-1]){
+   const turn=clamp(yaw,-.47,.47)+k,heading=c.a+turn;
+   if([.5,1].every(f=>D.Cars.clear(g,c,c.x+sin(heading)*d*f,c.z+cos(heading)*d*f,heading))){
+    b.steer=clamp(turn*2,-1,1);break;
+   }
+  }
+  if(b.steer===undefined)a.parking=true;
+ }
+ b.blocked=Math.abs(c.speed)<.5?b.blocked+dt:0;
+ if(b.blocked>.85)a.parking=true;
+ g.drive(dt,{x:b.steer||0,z:Math.abs(yaw)>1?.32:range<38?.43:.76});
+ if(a.ride<0){b.timer=0;b.car=null;b.retry=g.skyTime+10}
 }
 function bot(g,a,dt){
  const brain=a.brain,l=levels[g.difficulty];
@@ -61,9 +96,13 @@ function bot(g,a,dt){
   }
   g.descend(a,dt);return
  }
+ if(a.ride>=0){wheel(g,a,brain,dt);return}
  brain.timer-=dt;brain.wait-=dt;
  if(brain.timer<=0){plan(g,a,brain,l);brain.timer=l.think+g.r()*.1}
- const target=brain.goal||g.zone,e=brain.enemy;
+ if(brain.car&&D.Cars.nearby(g,a)===brain.car){
+  D.Cars.toggle(g);brain.scan=0;brain.blocked=0;return;
+ }
+ const target=brain.car||brain.goal||g.zone,e=brain.enemy;
  const canSee=e&&sight(g,a,e,l.range)&&!a.healing;
  const focus=canSee?e:target;
  const bearing=atan(focus.x-a.x,focus.z-a.z)+(canSee?brain.error:0);

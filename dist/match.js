@@ -61,7 +61,7 @@ function stockMap(map,r){
 }
 function soldier(p,i,g){
  const human=!g.training||i===0;
- return {...p,i,human,helmet:0,down:0,rescue:0,partner:-1,look:g.looks[i],air:3,leg:1,pin:null,target:null,guide:false,grace:0,
+ return {...p,i,human,ride:-1,parking:false,helmet:0,down:0,rescue:0,partner:-1,look:g.looks[i],air:3,leg:1,pin:null,target:null,guide:false,grace:0,
    bag:0,scopes:[1],
    lens:weapons.map(()=>1),name:human?names[i]:'BOT · '+names[i],team:Math.floor(i/g.teamSize),place:0,killer:'',touch:g.touches[i]??g.touch,
    y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:100,armor:0,
@@ -90,6 +90,7 @@ class Match{
   this.map=template&&template.geo===geo?
    Object.assign(Object.create(Island.prototype),template,{spawn:template.spawn.slice(),pickups:template.pickups.map(p=>({...p})),night:this.lighting==='night'}):
    new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
+  if(geo)D.Cars.setup(this);
   this.training=training===true;
   this.difficulty=[0,1,2].includes(difficulty)?difficulty:1;
   this.looks=guns.map((_,i)=>D.Wardrobe?.clean(looks?.[i]||D.Wardrobe.uniform(i)));
@@ -217,7 +218,7 @@ class Match{
   const m=this.view,c=cos(m.yaw),s=sin(m.yaw),air=m.air===3,diving=m.air===2,chute=m.air===1;
   const p=m.pitch+m.kick-(air?.48:diving?.80:chute?.39:0),cs=cos(p),sn=sin(p);
   const eye=m.y+(air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(1-m.zoom)*.42+sin(m.stride*2)*m.move*.028);
-  const back=air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=m.air?0:(1-m.zoom)*.73;
+  const back=m.ride>=0?7.1:air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=m.air||m.ride>=0?0:(1-m.zoom)*.73;
   const dx=-s*cs*back+c*side,dz=-c*cs*back-s*side,dy=-sn*back;
   let t=1;
   if(!m.air){
@@ -229,13 +230,13 @@ class Match{
   return {dark,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,(m.lens[m.wep]||1))-1)*m.zoom)),night:this.map.night,alt:m.y,
     rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
  }
- look(dx,dy){const m=this.me;if(!m.alive)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
+ look(dx,dy){const m=this.me;if(!m.alive||m.ride>=0)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
  findTarget(cam=this.camera(),extra=0){
   const m=this.me;
   if(!m.alive)return null;
   let best=null,rank=Infinity;
   for(const b of this.actors){
-    if(b.air||b.team===m.team||!b.alive)continue;
+    if(b.air||b.ride>=0||b.team===m.team||!b.alive)continue;
     const x=b.x-cam.x,y=b.y+1.07-.46*b.duck-cam.y,z=b.z-cam.z;
     const f=x*cam.fx+y*cam.fy+z*cam.fz;
     if(f<.2||f>this.gun.range+3)continue;
@@ -253,7 +254,7 @@ class Match{
  shoot(){
    const m=this.me,g=this.gun;
    if(!m.alive||m.air||this.state!=='live'||m.fire>0||m.reloading>0||m.healing>0)return;
-   if(m.down||m.rescue)return;
+   if(m.down||m.rescue||m.ride>=0)return;
    if(m.wep<0){
     m.fire=fists.delay;this.event('step');
     const b=this.actors.filter(b=>b.team!==m.team&&b.alive&&!b.air&&dist(m,b)<2.15&&Math.abs(b.y-m.y)<1.6&&Math.abs(angle(atan(b.x-m.x,b.z-m.z)-m.yaw))<.93&&this.map.clear(m,b)).sort((a,b)=>dist(m,a)-dist(m,b))[0];
@@ -263,7 +264,8 @@ class Match{
    if(m.loaded[m.wep]===0){this.reload();return}
    m.loaded[m.wep]--;m.fire=g.delay;m.seen=1;
    const cam=this.camera(),hit=this.findTarget(cam);
-   const limit=this.map.cast(cam.x,cam.y,cam.z,cam.fx,cam.fy,cam.fz,g.range);
+   const impact={},limit=this.map.cast(cam.x,cam.y,cam.z,cam.fx,cam.fy,cam.fz,g.range,impact);
+   if(!hit&&impact.object?.kind==='car')D.Cars.damage(this,impact.object,g.damage*.42,m);
    let to={x:cam.x+cam.fx*limit,y:cam.y+cam.fy*limit,z:cam.z+cam.fz*limit};
    if(hit){
     const {b,f,off,up}=hit,head=up<-.4&&up>-.91&&Math.abs(off)<.365;
@@ -293,6 +295,7 @@ class Match{
    }
    a.hp=Math.max(0,a.hp-amount);
    if(a.hp>0)return;
+   if(a.ride>=0)D.Cars.leave(this,a,true);
    if(this.squad&&!a.down&&!force&&this.actors.some(p=>p.team===a.team&&p!==a&&p.alive&&!p.down)){
     a.down=24;a.hp=35;a.crouch=true;a.healing=a.reloading=a.boost=0;a.ads=false;a.knockedBy=attacker?.i;
     this.event('feed',{text:a.name+' · Knocked'},-1);return;
@@ -318,7 +321,7 @@ class Match{
    }
  }
  allyInReach(a=this.me){
-  if(!this.squad||a.air||a.down||!a.alive)return;
+  if(!this.squad||a.ride>=0||a.air||a.down||!a.alive)return;
   return this.actors.find(b=>b.team===a.team&&b.alive&&b.down&&dist(a,b)<3.3&&this.map.clear(a,b));
  }
  revive(){
@@ -365,7 +368,7 @@ class Match{
  aim(){let m=this.me;if(m.wep>=0&&!m.down&&!m.air&&this.state==='live'&&m.alive&&!m.healing)m.ads=!m.ads}
  canLoot(o){
    const m=this.me;
-   if(m.down||m.air||!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
+   if(m.down||m.ride>=0||m.air||!o?.live||!o.items||!m.alive||this.state!=='live'||dist(m,o)>3.65)return false;
    let x=o.x-m.x,z=o.z-m.z;
    if(o.k==='cache'){
      x-=clamp(x,-.81,.81);z-=clamp(z,-.81,.81);
@@ -492,6 +495,7 @@ class Match{
  }
  drive(dt,input={},predict=false){
    const m=this.me;if(!m.alive)return;
+   if(m.ride>=0)return D.Cars.step(this,m,dt,input,predict);
    if(m.down){
     m.duck=1;m.ads=false;m.move=0;
     if(!predict){m.down=Math.max(0,m.down-dt);if(!m.down)this.hurt(m,10000,this.actors[m.knockedBy]||null,true)}

@@ -75,9 +75,13 @@ async function radio(index){
  const vol=ac.createGain();vol.gain.value=1.42;liveVoice.connect(vol);vol.connect(bus);
  const [at,duration]=cues[index];liveVoice.start(0,at,duration);
 }
-function airSound(mode){
+function airSound(mode,speed=0){
  if(!prefs.sound||!ac||!noise||document.hidden)mode=0;
- if(airMode===mode)return;
+ if(airMode===mode){
+  if(mode===5)for(const [i,osc] of airAudio.sources.entries())if(i)
+   osc.frequency.setTargetAtTime((38+Math.abs(speed)*3.2)*i,ac.currentTime,.09);
+  return;
+ }
  airMode=mode;
  if(airAudio){
   const {vol,sources}=airAudio;vol.gain.setTargetAtTime(0,ac.currentTime,.052);
@@ -87,9 +91,9 @@ function airSound(mode){
  const vol=ac.createGain(),sources=[];vol.gain.value=.0001;vol.connect(bus);
  vol.gain.setTargetAtTime(mode===3?.26:mode===2?.33:mode===4?.052:.14,ac.currentTime,.15);
  const wind=ac.createBufferSource(),filter=ac.createBiquadFilter();
- wind.buffer=noise;wind.loop=true;filter.type='lowpass';filter.frequency.value=[0,1140,2420,620,4100][mode];
+ wind.buffer=noise;wind.loop=true;filter.type='lowpass';filter.frequency.value=[0,1140,2420,620,4100,395][mode];
  wind.connect(filter);filter.connect(vol);wind.start();sources.push(wind);
- if(mode===3)for(const hz of [52,54.8,105,156]){
+ if(mode===3||mode===5)for(const hz of (mode===5?[38,76,114]:[52,54.8,105,156])){
   const osc=ac.createOscillator(),gain=ac.createGain();osc.frequency.value=hz;
   gain.gain.value=hz<60?.268:.059;osc.connect(gain);gain.connect(vol);osc.start();sources.push(osc);
  }
@@ -415,6 +419,7 @@ on('trainNow',async()=>{
  }catch(e){console.error('Training start',e);$('trainingStatus').textContent=t('Map unavailable. Retry.')}
  finally{practiceBusy=false;$('trainNow').disabled=false}
 });
+on('ride',()=>action('ride'));
 on('revive',()=>action('revive'));
 for(const id of ['equip','exitsetup'])on(id,()=>show(returnTo));
 on('sector',()=>configure(0));on('friends',multi);on('configroom',()=>configure(0));on('exitroom',home);on('create',()=>enter(true));on('cancelroom',cancel);
@@ -452,7 +457,9 @@ on('map',e=>{
  const v=sideways?(r.right-e.clientX)/r.width:(e.clientY-r.top)/r.height;
  const a=match.map,x=(u-.5)*a.size,z=(.5-v)*a.size;
  const site=a.places.find(([,px,pz])=>Math.hypot(px-x,pz-z)<a.size*.016);
- action('mark',site?[site[1],site[2]]:[x,z]);map();
+ const car=a.rides.filter(o=>o.hp&&o.fuel&&o.driver<0&&Math.hypot(o.x-x,o.z-z)<a.size*.018)
+  .sort((p,q)=>Math.hypot(p.x-x,p.z-z)-Math.hypot(q.x-x,q.z-z))[0];
+ action('mark',car&&(!site||Math.hypot(car.x-x,car.z-z)<Math.hypot(site[1]-x,site[2]-z))?[car.x,car.z]:site?[site[1],site[2]]:[x,z]);map();
 });
 function cycle(){
  if(!match||match.me.air||mode!=='play')return;
@@ -463,7 +470,7 @@ on('mag',cycle);
 for(const b of all('.leave'))b.onclick=home;
 function action(cmd,k){
  if(mode!=='play'||!match)return;
- if(['shoot','aim','jump','crouch'].includes(cmd))inv.close();
+ if(['shoot','aim','jump','crouch','ride'].includes(cmd))inv.close();
  if(cmd==='land'){cmd='exit';$('map').classList.remove('big')}
  if(match.me.air&&cmd==='jump')cmd='exit';
  if(room&&(room.remote||!room.owner))room.action(cmd,k);
@@ -540,7 +547,7 @@ addEventListener('keydown',e=>{
  if(mode!=='play')return;
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
  keys.add(k);if(e.repeat)return;
- const cmd={KeyT:'revive',KeyQ:'aim',KeyE:'heal',KeyR:'reload',KeyC:'crouch',Space:'jump'}[k];
+ const cmd={KeyJ:'ride',KeyT:'revive',KeyQ:'aim',KeyE:'heal',KeyR:'reload',KeyC:'crouch',Space:'jump'}[k];
  if(cmd)action(cmd);if(k==='KeyB')action('heal',1);if(k==='KeyV')action('heal',2);
  if(k==='Digit1'||k==='Digit2')inv.equip(k==='Digit1'?0:1);
  if(k==='KeyG')inv.crate();if(k==='KeyI')inv.bag();
@@ -588,7 +595,7 @@ function frame(){
  else if(room)room.transmit(match,match.events);
  for(const e of match.events)if(e.to===match.index||e.to===-1){O.message(e,match);if(mode==='play'){sound(e);callout(e)}}
  match.events.length=0;
- if(mode==='play'){airSound(match.me.air||(match.map.night?4:0))}
+ if(mode==='play'){const car=match.map.rides[match.view.ride];airSound(car?5:match.me.air||(match.map.night?4:0),car?.speed)}
  if(mode==='play'||match.state==='over')draw(dt);
  else if(mode==='break'&&room&&(priorDark!==match.map.night||priorLight!==match.lighting||$('break').dataset.light!==(match.map.night?'night':'day')||$('liveLights').querySelector('[aria-pressed=true]')?.dataset.light!==match.lighting)){
   pauseLabels();draw(0);

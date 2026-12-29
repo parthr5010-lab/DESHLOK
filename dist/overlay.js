@@ -64,6 +64,13 @@ function minimap(g,t){
   }
   c.fillText('N',256,24);
  }
+ if(big||!all)for(const car of g.map.rides){
+  if(!car.hp||!car.fuel||car.driver>=0||!big&&dist(car,g.view)>182)continue;
+  const x=X(car.x),y=Z(car.z),k=big?.77:1.4;
+  c.save();c.translate(x,y);c.scale(k,k);c.fillStyle='#061c27';c.fillRect(-10,-8,20,16);
+  c.fillStyle='#66eced';c.fillRect(-8,-2,16,6);c.fillRect(-5,-6,10,5);
+  c.fillRect(-7,4,3,2);c.fillRect(4,4,3,2);c.fillStyle='#153e51';c.fillRect(-3,-5,6,3);c.restore();
+ }
  if(big)for(const o of g.map.pickups)if(o.extra&&o.live&&o.k==='crate')arc(c,M(o.x),N(o.z),8,'#ff7233',true);
  if(!all)for(const o of g.map.pickups){
    if(!o.live||!o.items||dist(o,m)>180)continue;
@@ -336,7 +343,7 @@ function sights(g,cam){
    fade.addColorStop(0,'#10263c00');fade.addColorStop(1,g.red?'rgba(255,48,31,'+Math.min(.79,g.red*3)+')':'#008aff99');
    c.fillStyle=fade;c.fillRect(0,0,w,h);
  }
- if(!g.me.air&&g.state==='live'&&g.me.alive){
+ if(g.me.ride<0&&!g.me.air&&g.state==='live'&&g.me.alive){
   const zoom=g.zoom>.45;
   if(!zoom&&g.wep===3)arc(c,x,y,Math.min(34,cam.focal*.074),'#fff9',false,1.7);
   if(zoom&&g.me.lens[g.wep]>1){
@@ -378,7 +385,7 @@ function sights(g,cam){
   }
   c.restore();
  }
- if(!g.me.air&&g.state==='live'&&g.me.alive){
+ if(g.me.ride<0&&!g.me.air&&g.state==='live'&&g.me.alive){
   c.save();c.textAlign='center';c.font='700 12px Space,sans-serif';
   for(const o of g.map.pickups){
    if(!o.live)continue;
@@ -427,17 +434,27 @@ function status(g,dt){
  const nearest=m.pin&&g.map.places.find(([,x,z])=>Math.hypot(x-m.pin.x,z-m.pin.z)<55);
  label('marked',tr(nearest?nearest[0]:m.pin?'Waypoint':'Mark landing'));
  label('mapkm',g.map.geo?g.map.geo.city+' · 2 km':g.map.km+' × '+g.map.km+' km');
+ if(big)label('mapcar',tr('Cyan icons · Available cars'));
  if(big&&g.map.geo){const u=m.pin||m;label('gpsread',D.India.gps(g.map.geo,u.x,u.z).map(x=>x.toFixed(5)).join('°, ')+'°')}
  label('alt',tr(m.air===3?'In flight':m.air===2?'Free fall':'Gliding')+'   ·   '+Math.ceil(m.y)+' '+tr('m'));
  $('hands').hidden=m.wep!==-1;
  $('mag').hidden=$('scopebtn').hidden=$('reloadgun').hidden=m.wep<0;
- $('revive').hidden=!!m.rescue||!g.allyInReach();
+ const car=g.map.rides[m.ride],near=car||D.Cars.nearby(g);
+ $('ride').hidden=!near;$('dashboard').hidden=!car;
+ if(near)label('ride',tr(car?'Exit car':near.driver<0?'Drive':'Ride along')+(m.touch?'':'  [J]'));
+ if(car){
+  const driving=car.driver===m.i;
+  label('speed',(car.speed<0?'R  ':'')+Math.round(Math.abs(car.speed)*3.6)+' km/h');
+  label('gauges',tr('Fuel')+' '+Math.ceil(car.fuel)+'%   ·   '+tr('Car')+' '+Math.ceil(car.hp)+'%   ·   HP '+Math.ceil(m.hp));
+  label('driveHelp',tr(!driving?'Passenger':m.touch?'Move the stick to drive':'W/S accelerate or reverse · A/D steer'));
+ }
+ $('revive').hidden=!!car||!!m.rescue||!g.allyInReach();
  label('mag',(m.lens[m.wep]||1)+'×');
  $('mag').setAttribute('aria-label',tr('Scope')+' '+m.lens[m.wep]+'×');
  $('stick').hidden=m.air===3;
  $('stick').style.opacity=m.air===3?'0':'1';
  $('bagfill').style.height=Math.min(100,D.load(m)/D.capacity(m)*100)+'%';
- $('landing').hidden=!landing;$('ground').hidden=landing||!m.alive;$('stick').toggleAttribute('inert',!m.alive||m.air===3);
+ $('landing').hidden=!landing;$('ground').hidden=landing||!!car||!m.alive;$('stick').toggleAttribute('inert',!m.alive||m.air===3);
  $('stick').style.visibility=m.alive?'visible':'hidden';
  $('watch').hidden=!!m.alive;if(!m.alive)label('watch',tr('Spectating · {0}',g.view.name));
  const sb=$('squadbar');sb.hidden=!g.squad;

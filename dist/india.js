@@ -126,7 +126,7 @@ function makeMap(map,g){
    const car=map.block('car',x,z,horizontal?4.2:1.88,horizontal?1.88:4.2,1.56,n);
    car.a=horizontal?Math.PI/2:0;map.vehicles.push(car);
    const plate=g.code+' '+String(1+n%24).padStart(2,'0')+' DL '+(1000+(seed+n*131)%9000);
-   for(const sign of [-1,1])map.signs.push({x:x+sin(car.a)*2.18*sign,z:z+cos(car.a)*2.18*sign,y:.51,text:plate,style:'plate'});
+   car.plate=plate;
   }else if(n%5===1&&viable(x,z,2.7)){
    const shop=map.block('shop',x,z,4,3,3.3,n);shop.sign=side;map.stalls.push(shop);
    const chai={GJ:'ચા • નાસ્તો',MH:'चहा घर',TN:'தேநீர்',KL:'ചായ',KA:'ಚಹಾ',WB:'চা',PB:'ਚਾਹ',TG:'చాయ్',AP:'చాయ్',OD:'ଚା',AS:'চাহ'};
@@ -154,6 +154,21 @@ function makeMap(map,g){
   }
  }
  map.safe=samples.filter(s=>viable(s.cx,s.cz,1.4)).map(s=>({x:s.cx,z:s.cz}));
+ // Supplement sparse parking on mapped roads, leaving bridges, doors and crates clear.
+ for(const s of samples){
+  if(map.vehicles.length>=14)break;
+  if(s.bridge||s.atal||s.l<14||s.w<4)continue;
+  const x=s.cx,z=s.cz;
+  if(!viable(x,z,2.9)||map.vehicles.some(o=>len(x-o.x,z-o.z)<115)||
+     map.pickups.some(o=>len(x-o.x,z-o.z)<5))continue;
+  const dx=sin(s.angle)*5,dz=cos(s.angle)*5;
+  if(!viable(x+dx,z+dz,1.4)||!viable(x-dx,z-dz,1.4))continue;
+  const i=map.vehicles.length;
+  map.vehicles.push({x,z,a:s.angle,c:i,plate:g.code+' '+String(i+1).padStart(2,'0')+' BR '+(1000+(seed+i*307)%9000)});
+ }
+ // Car collision and plates belong to each live match, never the cached street grid.
+ for(const [key,cell] of map.cells)if(cell.some(o=>o.kind==='car'))map.cells.set(key,cell.filter(o=>o.kind!=='car'));
+ map.blocks=map.blocks.filter(o=>o.kind!=='car');map.props=map.props.filter(o=>o.kind!=='car');
  map.spawn=Array.from({length:16},(_,i)=>({x:i,z:0}));
 }
 D.India={rows,loaded,tile,ensure,gps,draw,makeMap,teamName,palettes,coords,inside,onLine};

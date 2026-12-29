@@ -1,6 +1,7 @@
 // No browser or third-party packages required. This checks simulation and serialization only.
 const assert = require('node:assert/strict');
 require('../dist/island.js');
+require('../dist/vehicles.js');
 require('../dist/match.js');
 require('../dist/network.js');
 const D = globalThis.Drop;

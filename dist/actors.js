@@ -158,11 +158,15 @@ function actors(mesh,g,c,now){
  if(me.air===3){aircraft(m,g);return m}
  if(me.air&&dist(g.flight,me)<225&&Math.abs(me.y-g.flight.y)<150)aircraft(m,g);
  for(const a of g.actors){
-  if(!a.alive||a.air===3)continue;
+  if(!a.alive||a.air===3||a.ride>=0)continue;
   if(a!==me&&((a.x-c.x)*c.fx+(a.z-c.z)*c.fz+(a.y-c.y)*c.fy<-4||dist(a,me)>(me.zoom>.25?540:225)))continue;
   // Keep teammates clear of the camera until they have split from the jump.
   if(a!==me&&a.air&&me.air&&Math.abs(me.y-a.y)<4&&dist(a,me)<(a.air===1?5.5:2.75))continue;
   person(m,a,g,c);
+ }
+ for(const o of g.map.rides){
+  if(dist(me,o)>178||(o.x-c.x)*c.fx+(o.z-c.z)*c.fz<-4&&c.y<4)continue;
+  D.carMesh(m,o,g.map.night);
  }
  for(const item of g.map.pickups){
   if(!item.live)continue;

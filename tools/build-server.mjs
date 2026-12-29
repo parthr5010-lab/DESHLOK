@@ -19,7 +19,7 @@ function visit(path=''){
  }
 }
 visit();
-const libs=['locations','island','india','match','wardrobe','network'].map(f=>text('dist/'+f+'.js')).join('\n');
+const libs=['locations','island','india','vehicles','match','wardrobe','network'].map(f=>text('dist/'+f+'.js')).join('\n');
 const packed=[libs,text('server/arena.mjs'),'const files='+JSON.stringify(assets)+';',text('server/entry.mjs')].join('\n');
 mkdirSync('dist/server',{recursive:true});
 writeFileSync('dist/server/index.js',packed);

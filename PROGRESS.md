@@ -9,7 +9,7 @@ Continues the private GitHub history at 4302299 and production version 7. The ex
 - The shared character builder uses the supplied tactical references for silhouette and clothing and the project's Indian face texture atlas for facial colour. Three levels of detail, articulated joints, two-link limb IK, breathing, stride, punch and parachute poses. The figures are procedural, with visible geometric simplifications.
 - Clothes offers ten settings including character, face, hairstyle, jacket, trousers, shoes and accessories. Rotate, drag, zoom, reset or save on this device. The room protocol sends selected appearances.
 - Each participant starts with fists. No weapons, rounds, armour, helmet, backpack or supplies. The armory is a catalogue. Ground loot, landing cases, periodic supply crates, equipment visibility, melee, knockdown, timed revive, elimination, death loot and squad victory use the shared simulation.
-- Solo training has eleven explicitly labelled bots. Difficulty changes response, sight and accuracy. Bots jump, steer, scavenge, seek cover, move towards safety, heal and fight. They do not drive. Training never enters matchmaking or updates online results.
+- Solo training has eleven explicitly labelled bots. Difficulty changes response, sight and accuracy. Bots jump, steer, scavenge, seek cover, move towards safety, heal and fight. They can drive to distant objectives. Training never enters matchmaking or updates online results.
 - Rendering now adapts internal resolution to recent frame times. The HUD shows measured FPS. No device-specific frame rate is guaranteed.
 
 ## Character motion and preview
@@ -36,10 +36,16 @@ Chrome preview checked both faces and the walking toggle. The character regressi
 
 Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. Chrome also selected Ahmedabad district and Kankaria Lake, opened a private server room and copied the invitation. Local SQL tests cover concurrent joins, readiness, 1v1, 2v2 and 4v4 protocol seats, retries, equipment, victory and session expiry. Two automated client instances played a local match. All 79 packaged maps were fetched in the Worker test. Chrome preview restored the same host and room on reload and returned to the lobby after leaving. Tests also covered eight concurrent inputs, repeated jumps, private squad callouts, a reload in flight and victory. Physical phone measurements are pending.
 
+## Driving and mobile controls
+
+Version 13 moves the existing car mesh into the dynamic scene. Every sector has at least 14 cars. Cyan symbols on the full map snap a landing pin to a nearby clear spot. Joystick and keyboard controls, an engine sound, a follow camera, working number plates, fuel and damage are active. One teammate can ride along. Only the simulation assigns seats, moves cars or accepts damage. Each match has its own collision state. Only changed cars travel in snapshots and server checkpoints.
+
+Chrome preview on Kankaria verified a marked jump, boarding, acceleration to 33 km/h and exit. Cloud Chrome showed 12–14 FPS in this check. The Node suite covers 79 sectors, blocked boarding, driver handoff, vehicle destruction, dismounting, movement, bot driving and HTTP checkpoint recovery between clients. The live version 12 test repeated the eight-client flight and victory with several seconds per response.
+
 ## Open work
 
 1. Improve facial motion and skinning, fabric and hair shading, pose blending, impact reactions and collision. Full skeletal deformation and photorealism are outstanding.
 2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. The new HTTPS path bypasses direct negotiation. Continuous dedicated servers, lag compensation, account authentication, stronger anti-cheat, cloud saves, friends, voice and free text chat remain open. Do not treat protocol tests as human matches.
 3. Extend verified geographic coverage. Reconstructed details include heights, façades, shops, signs and parked vehicles. Terrain is level in the play area. Outside terrain and regional satellite images provide context. Sectors load individually, without cross-border streaming.
-4. Add vehicle driving and seats for humans and bots, advanced navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, first-person view, gyro, expanded weather and directional audio.
+4. Improve steering around obstacles, suspension, cabin details and road navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, first-person view, gyro, expanded weather and directional audio.
 5. Improve squad lobby and profiles, cloud progression, ranked play and missions, remaining translations, control layout and quality settings. Verify on Samsung Galaxy A35 and PC with real players.

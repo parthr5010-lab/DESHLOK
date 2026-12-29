@@ -56,8 +56,8 @@ function atal(m,s,night,far){
  }
  m.set();m.mat=0;
 }
-function parked(m,o,night){
- const c=[0xe7e0d4,0x97342b,0x335074,0x787e80,0xd6c6a2][o.c%5];
+function carMesh(m,o,night){
+ const c=!o.hp?0x393536:[0xe7e0d4,0x97342b,0x335074,0x787e80,0xd6c6a2][o.c%5];
  m.set(o.x,0,o.z,o.a);m.mat=0;
  strip(m,0,0,2.16,4.46,.033,0x3d3935);
  m.mat=3;m.box(0,.62,0,1.85,.61,4.16,c);m.box(0,.913,0,1.81,.18,3.96,c);
@@ -75,7 +75,14 @@ function parked(m,o,night){
   for(const q of [-1,1]){
    m.sleeve([.77*k,.35,q*1.33],[.994*k,.35,q*1.33],.342,.342,0x202123,14);
    m.sleeve([.994*k,.35,q*1.33],[1.004*k,.35,q*1.33],.22,.22,0x98a3a7,10);
-   m.mat=night?5:0;m.box(.618*k,.802,2.091*q,.492,.197,.054,q>0?0xffffd6:0xe73829);m.mat=0;
+   m.mat=o.hp&&(night||q<0&&o.driver>=0&&o.speed<1)?5:0;
+   m.box(.618*k,.802,2.091*q,.492,.197,.054,!o.hp?0x393336:q>0?0xffffd6:0xe73829);m.mat=0;
+   if(q<0){
+    m.box(.992*k,1.02,.76,.234,.117,.185,c);
+    m.box(.926*k,.903,.36,.045,.048,.237,0xb9bcbc);
+    m.box(.926*k,.903,-.85,.045,.048,.237,0xb9bcbc);
+   }
+   m.sleeve([1.004*k,.35,q*1.33],[1.02*k,.35,q*1.33],.074,.074,0x41454b,7);
   }
  }
  m.set();
@@ -197,9 +204,9 @@ function landscape(map,cam,gpu){
    m.mat=0;m.box(0,2.6,-1.88,4.5,.11,1.33,0xa54520);m.mat=night?5:0;
    m.box(0,2.98,-1.55,3.98,.57,.05,0x107163);
   }
-  for(const o of map.vehicles)if(len(cx-o.x,cz-o.z)<175)parked(m,o,night);
+
  }
  m.set();m.mat=0;return m;
 }
-D.indiaMesh=landscape;
+D.carMesh=carMesh;D.indiaMesh=landscape;
 })(globalThis.Drop);

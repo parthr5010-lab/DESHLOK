@@ -6,19 +6,19 @@ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',prefix='deshlok-in-v8-';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),n=>alphabet[n%32]).join('');
 const finite=(n,limit=1)=>typeof n==='number'&&Number.isFinite(n)?clamp(n,-limit,limit):0;
 const round=n=>Math.round(n*1000)/1000;
-const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck','air','helmet','bag','down','rescue','partner'];
+const shared=['x','y','z','yaw','pitch','stride','move','fire','seen','hit','hp','armor','wep','frags','place','vy','zoom','duck','air','helmet','bag','down','rescue','partner','ride'];
 const privateKeys=['slots','loaded','reserve','ads','reloading','kick','source','red','reward','danger','stock','supply','healing','boost','damage','pip','killer','crouch','plates','bag','lens','scopes','pin','target','guide','leg'];
 function snapshot(g,index,events){
  const m=g.actors[index];
  return {t:'world',clock:round(g.clock),skyTime:round(g.skyTime),lighting:g.lighting,lightStart:round(g.lightStart),started:g.started,zone:g.zone,closing:g.closing,until:g.until,state:g.state,
-  actors:g.actors.map(a=>shared.map(k=>round(a[k]))),kit:privateKeys.map(k=>m[k]),
+  cars:D.Cars.pack(g),actors:g.actors.map(a=>shared.map(k=>round(a[k]))),kit:privateKeys.map(k=>m[k]),
   pickups:g.map.pickups.map(p=>+p.live).join(''),bags:g.map.pickups.filter(p=>p.extra).map(p=>[round(p.x),round(p.z),p.owner,p.k]),
   changes:g.map.pickups.flatMap((o,i)=>o.live&&o.changed?[[i,o.items]]:[]),
   traces:g.traces.slice(-16),floating:g.floating.filter(p=>p.owner===index),events};
 }
 function restore(g,p){
  if(!Array.isArray(p.actors)||p.actors.length!==g.actors.length||!Array.isArray(p.kit)||!Array.isArray(p.events)||!['live','landing','over'].includes(p.state))throw Error('Bad frame');
- const m=g.me,prev={air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
+ const m=g.me,prev={ride:m.ride,air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
  for(const key of ['clock','skyTime','started','zone','closing','until','state','traces','floating'])g[key]=p[key];
  if(p.lighting!==undefined)g.setLighting(p.lighting,p.lightStart);
  else g.syncLight();
@@ -26,9 +26,12 @@ function restore(g,p){
  g.actors.forEach((a,n)=>{
    const values=p.actors[n];
    shared.forEach((k,i)=>a[k]=finite(values[i],5000));
+   if(values.length<shared.length)a.ride=-1;
+   if(!Number.isInteger(a.ride)||a.ride< -1||a.ride>=g.map.rides.length)throw Error('Unknown car');
    a.wep=a.wep===-1?-1:slot(a.wep);a.alive=a.hp>0;if(a.alive)g.left++;
  });
- if(m.alive&&m.air===prev.air){
+ D.Cars.unpack(g,p.cars);
+ if(m.alive&&m.air===prev.air&&m.ride<0&&prev.ride<0){
    // Smooth network corrections while keeping the local view under the player's thumb.
    if(Math.hypot(m.x-prev.x,m.z-prev.z)<2.7){m.x+=.56*(prev.x-m.x);m.z+=.56*(prev.z-m.z)}
    m.yaw=prev.yaw;m.pitch=prev.pitch;
@@ -52,6 +55,8 @@ function restore(g,p){
 }
 function act(g,cmd,k){
  if(!g.me.alive||g.me.down||g.me.rescue)return;
+ if(cmd==='ride')return D.Cars.toggle(g);
+ if(g.me.ride>=0&&cmd!=='mark')return;
  if(cmd==='exit')g.exit();
  else if(cmd==='mark')g.mark(k);
  else if(cmd==='optic')g.optic(k);
@@ -183,7 +188,7 @@ class Room{
    if(!this.started||p.t!=='keys'||!this.game||!this.peers.includes(h))return;
    const g=this.game,a=g.actors[h.id];if(!a.alive)return;
    const c=this.inputs[h.id]={x:finite(p.x),z:finite(p.z),fire:!!p.fire,sprint:!!p.sprint};
-   a.yaw=angle(finite(p.yaw,3.15));a.pitch=finite(p.pitch,.93);h.lastInput=h.last;
+   if(a.ride<0){a.yaw=angle(finite(p.yaw,3.15));a.pitch=finite(p.pitch,.93)}h.lastInput=h.last;
    if(p.action&&h.last-(h.lastAction||0)>25){
      h.lastAction=h.last;g.with(h.id,()=>act(g,p.action,p.k));
    }

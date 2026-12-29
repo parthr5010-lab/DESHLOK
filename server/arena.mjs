@@ -1,7 +1,7 @@
 // Stateless HTTPS match authority. D1 holds only active room state. The same
 // movement, inventory and damage code runs in local training and on the server.
 const Sim=globalThis.Drop;
-const knownActions=new Set(['exit','mark','shoot','aim','crouch','swap','jump','take','discard','heal','optic','reload','revive','plate','light','call']);
+const knownActions=new Set(['ride','exit','mark','shoot','aim','crouch','swap','jump','take','discard','heal','optic','reload','revive','plate','light','call']);
 const input=(n,max=1)=>Number.isFinite(n)?Sim.clamp(n,-max,max):0;
 const codePattern=/^[A-HJ-NP-Z2-9]{7}$/;
 const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
@@ -42,13 +42,15 @@ async function build(room,readMap){
  if(room.world){
   const w=room.world;
   for(const k of snapshotFields)if(k in w)game[k]=w[k];
+  for(const a of game.actors)a.ride??=-1;
+  Sim.Cars.unpack(game,w.cars);
   game.me=game.actors[0];game.r=Sim.rng(w.random);game.syncLight();
   for(const [i,o] of w.items)game.map.pickups[i]=o;
  }
  return game;
 }
 function saveWorld(room,g){
- const w={random:g.r.state(),items:[]};
+ const w={cars:Sim.Cars.pack(g),random:g.r.state(),items:[]};
  for(const k of snapshotFields)w[k]=g[k];
  for(const [i,o]of g.map.pickups.entries())if(o.extra||o.changed||!o.live)w.items.push([i,o]);
  room.world=w;
@@ -81,8 +83,8 @@ function play(room,g,id,p,now){
  const m=g.actors[id],c=p.keys||{};
  player.controls={x:input(c.x),z:input(c.z),sprint:c.sprint===true,fire:c.fire===true};
  player.lastInput=now;
- if(Number.isFinite(c.yaw))m.yaw=Sim.angle(input(c.yaw,Math.PI));
- if(Number.isFinite(c.pitch))m.pitch=Sim.clamp(c.pitch,-.93,.77);
+ if(m.ride<0&&Number.isFinite(c.yaw))m.yaw=Sim.angle(input(c.yaw,Math.PI));
+ if(m.ride<0&&Number.isFinite(c.pitch))m.pitch=Sim.clamp(c.pitch,-.93,.77);
  if(!Array.isArray(p.actions))return;
  // Clients never supply their coordinates, loot quantities, HP, team or a clock.
  for(const cmd of p.actions.slice(0,6)){

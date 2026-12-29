@@ -5,6 +5,7 @@ import {memoryDB} from '../server/local.mjs';
 import '../dist/locations.js';
 import '../dist/island.js';
 import '../dist/india.js';
+import '../dist/vehicles.js';
 import '../dist/match.js';
 import '../dist/wardrobe.js';
 import '../dist/network.js';
@@ -116,3 +117,34 @@ await batch(clients.filter((_,i)=>replay[i].id>=4),{op:'leave'});
 const win=await req(400,{op:'sync',active:true,code:eight.code,seq:2});
 assert.equal(win.frame.state,'over');assert.equal(win.frame.actors[0][14],1);
 console.log('Concurrent 4v4 protocol seats, synchronized drops, squad-only messages, duplicate rejection and victory passed');
+
+// Start a fresh room, jump next to a car and move via input only. Every request
+// rebuilds the match from SQL. The other player's frame must see the same car.
+{
+ const home=await req(401,enter),code=home.code;
+ const poll={op:'sync',code,arena:sector};
+ await req(402,{op:'join',code});await req(402,poll);await req(401,poll);
+ const launched=await req(401,{op:'launch',code});
+ const session=new Drop.Match(launched.seed,false,{...launched.opts,geometry:geo(sector)});
+ const target=session.map.rides.reduce((a,b)=>Drop.dist(a,session.flight)<Drop.dist(b,session.flight)?a:b);
+ const jump=await req(401,{...poll,seq:1,actions:[['mark',[target.x,target.z]],['exit'],['ride']]});
+ assert.equal(jump.frame.actors[0][24],-1);
+ for(let n=0;n<15;n++){
+  time+=1400;
+  await req(402,poll);await req(401,poll);
+ }
+ const boarded=await req(401,{...poll,seq:2,actions:[['ride']],keys:{z:1}});
+ assert.equal(boarded.frame.actors[0][24],target.id);assert.equal(boarded.frame.cars[0][7],0);
+ time+=400;
+ const advanced=await req(401,{...poll,seq:3,keys:{z:1,yaw:1.7,speed:900,ride:44,x:0,fuel:500}});
+ assert(advanced.frame.cars[0][4]>1&&advanced.frame.cars[0][4]<5);
+ assert.equal(advanced.frame.cars[0][3],target.a);
+ assert(advanced.frame.cars[0][6]<100);
+ const remote=await req(402,poll);
+ assert.deepEqual(remote.frame.cars,advanced.frame.cars);
+ Drop.restore(session,remote.frame);assert.equal(session.map.rides[target.id].driver,0);
+ await req(401,{...poll,seq:4,actions:[['ride']]});
+ time+=500;
+ const left=await req(402,poll);assert.equal(left.frame.cars[0][7],-1);assert.equal(left.frame.actors[0][24],-1);
+ console.log('SQL flight to parked car, server-controlled throttle, checkpoint, second view and braking passed');
+}

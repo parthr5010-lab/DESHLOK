@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-for(const f of ['brand','locations','island','india','match','render','wardrobe','training','scenery','cities','actors','network'])require('../dist/'+f+'.js');
+for(const f of ['brand','locations','island','india','vehicles','match','render','wardrobe','training','scenery','cities','actors','network'])require('../dist/'+f+'.js');
 const D=global.Drop,geo=require('../dist/maps/ahmedabad-atal-bridge.json');
 const options={geometry:geo,arena:geo.id,guns:Array(12).fill(0),teamSize:1,training:true,looks:[{gender:1,hair:2,outfit:2}]};
 const blank=a=>a.wep===-1&&!a.slots.length&&!a.armor&&!a.bag&&!a.helmet&&D.load(a)===0&&a.loaded.every(x=>!x)&&a.stock.every(x=>!x);

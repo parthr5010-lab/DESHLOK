@@ -12,8 +12,8 @@
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=12">
-<link rel="stylesheet" href="india.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="india.css?v=13">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -100,6 +100,8 @@
    <button id="callMenu" aria-label="Squad messages" class="icon"><svg><use href="#radioicon"/></svg></button>
    <div id="calls" hidden><button>On my way</button><button>Need supplies</button><button>Enemy spotted</button><button>Regroup</button></div>
   </div>
+  <button id="ride" hidden>Drive</button>
+  <div id="dashboard" hidden><strong id="speed"></strong><span id="gauges"></span><small id="driveHelp"></small></div>
   <div id="practiceFlag" hidden></div><button id="revive" class="primary" hidden>Revive</button><div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
@@ -109,7 +111,7 @@
   <div id="task" hidden></div>
   <section id="mapinfo" hidden>
     <button id="closemap" class="icon" aria-label="Close map"><svg><use href="#close"/></svg></button>
-    <strong id="mapkm"></strong><small id="gpsread"></small><span>Tap to mark</span>
+    <strong id="mapkm"></strong><small id="gpsread"></small><span>Tap to mark</span><small id="mapcar"></small>
    </section>
    <div id="landing">
     <button class="secondary" id="markdrop"><svg><use href="#pin"/></svg><span id="marked">Mark landing</span></button>
@@ -141,7 +143,7 @@
    <button id="mag" aria-label="Scope">2×</button><button id="scopebtn" class="circle touch" aria-label="Aim"><svg><use href="#scope"/></svg></button>
    <button id="jump" class="circle touch" aria-label="Jump"><svg><use href="#jumpicon"/></svg></button>
    <button id="crouch" class="circle touch" aria-label="Crouch"><svg><use href="#crouchicon"/></svg></button>
-   <div id="pc"><kbd>WASD</kbd> Move &nbsp; <kbd>C</kbd> Crouch &nbsp; <kbd>Q</kbd> Aim &nbsp; <kbd>H</kbd> Help</div>
+   <div id="pc"><kbd>WASD</kbd> Move &nbsp; <kbd>C</kbd> Crouch &nbsp; <kbd>Q</kbd> Aim &nbsp; <kbd>J</kbd> Car &nbsp; <kbd>H</kbd> Help</div>
    <button id="openloot" hidden><svg><use href="#caseicon"/></svg><span><small></small>Open crate</span><kbd>G</kbd></button>
    <section id="inventory" hidden aria-label="Items">
     <header><svg><use href="#caseicon"/></svg><div><strong id="invname"></strong><small id="invmeta"></small></div>
@@ -287,5 +289,5 @@
 <button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=12"></script><script src="locations.js?v=12"></script><script src="island.js?v=12"></script><script src="locale.js?v=12"></script><script src="india.js?v=12"></script><script src="match.js?v=12"></script><script src="render.js?v=12"></script><script src="scenery.js?v=12"></script><script src="cities.js?v=12"></script><script src="wardrobe.js?v=1201"></script><script src="clothes.js?v=12"></script><script src="training.js?v=12"></script><script src="actors.js?v=12"></script><script src="overlay.js?v=12"></script><script src="vendor/peer.js?v=12"></script><script src="network.js?v=12"></script><script src="online.js?v=12"></script><script src="setup.js?v=12"></script><script src="inventory.js?v=12"></script><script src="game.js?v=12"></script>
+<script src="brand.js?v=13"></script><script src="locations.js?v=13"></script><script src="island.js?v=13"></script><script src="locale.js?v=13"></script><script src="india.js?v=13"></script><script src="vehicles.js?v=13"></script><script src="match.js?v=13"></script><script src="render.js?v=13"></script><script src="scenery.js?v=13"></script><script src="cities.js?v=13"></script><script src="wardrobe.js?v=1201"></script><script src="clothes.js?v=13"></script><script src="training.js?v=13"></script><script src="actors.js?v=13"></script><script src="overlay.js?v=13"></script><script src="vendor/peer.js?v=13"></script><script src="network.js?v=13"></script><script src="online.js?v=13"></script><script src="setup.js?v=13"></script><script src="inventory.js?v=13"></script><script src="game.js?v=13"></script>
 </body></html>

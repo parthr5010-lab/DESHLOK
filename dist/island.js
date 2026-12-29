@@ -21,7 +21,7 @@ class Island{
  constructor(id=0,squad=false,km=2,night=false,geo=null){
    this.id=id;this.info=maps[id];this.km=km===4?4:2;this.night=!!night;
    this.size=this.km*1000;this.edge=this.size/2;
-   this.blocks=[];this.buildings=[];this.props=[];this.pickups=[];this.cells=new Map();
+   this.rides=[];this.blocks=[];this.buildings=[];this.props=[];this.pickups=[];this.cells=new Map();
    if(geo){D.India.makeMap(this,geo);return}
    const rand=rng(1274+id*541+this.km),b=this.block.bind(this);
    const names=[
@@ -92,6 +92,14 @@ class Island{
    }
  }
  within(x,z,u,v){
+   const fixed=this.fixedWithin(x,z,u,v);
+   if(!this.rides.length)return fixed;
+   let hits;
+   const l=Math.min(x,u),r=Math.max(x,u),b=Math.min(z,v),t=Math.max(z,v);
+   for(const c of this.rides)if(c.r>=l&&c.l<=r&&c.t>=b&&c.b<=t)(hits??=fixed.slice()).push(c);
+   return hits||fixed;
+ }
+ fixedWithin(x,z,u,v){
    const a=Math.floor(Math.min(x,u)/64),b=Math.floor(Math.max(x,u)/64),c=Math.floor(Math.min(z,v)/64),d=Math.floor(Math.max(z,v)/64);
    if(a===b&&c===d)return this.cells.get(a*8192+c)||[];
    const result=[];
@@ -103,13 +111,13 @@ class Island{
    x=clamp(x,2-this.edge,this.edge-2);z=clamp(z,2-this.edge,this.edge-2);
    if(this.geo&&this.wetAt(x,z)&&this.safe.length){
     // Redirect water drops to a mapped crossing or the nearest known dry road.
-    const cand=[...this.safe];
+    const cand=this.safe.filter(p=>this.open(p.x,p.z,margin));
     for(const s of this.bridges){
      const t=clamp(((x-s.x)*s.dx+(z-s.z)*s.dz)/(s.l*s.l),0,1);
      const p={x:s.x+t*s.dx,z:s.z+t*s.dz};
      if(this.open(p.x,p.z,margin))cand.push(p)
     }
-    return {...cand.reduce((a,b)=>len(a.x-x,a.z-z)<len(b.x-x,b.z-z)?a:b)};
+    if(cand.length)return {...cand.reduce((a,b)=>len(a.x-x,a.z-z)<len(b.x-x,b.z-z)?a:b)};
    }
    for(let i=0;i<4000;i++){
     const a=2.399963*i,r=.42*Math.sqrt(i),u=x+r*cos(a),v=z+r*sin(a);
@@ -123,20 +131,23 @@ class Island{
    this.index(box);this.blocks.push(box);this.props.push(box);return box;
  }
  prop(kind,x,z,w,d,h,c,roof){this.props.push({kind,x,z,w,d,h,c,roof})}
- open(x,z,margin){return Math.max(Math.abs(x),Math.abs(z))<this.edge-margin&&this.within(x-margin,z-margin,x+margin,z+margin).every(o=>boxRange(o,x,z)>margin)}
+ open(x,z,margin,skip){return Math.max(Math.abs(x),Math.abs(z))<this.edge-margin&&this.within(x-margin,z-margin,x+margin,z+margin).every(o=>o===skip||boxRange(o,x,z)>margin)}
  // Earliest obstruction on a 3D segment, including its height.
- cast(x,y,z,dx,dy,dz,range){
+ cast(x,y,z,dx,dy,dz,range,impact,skip){
   const ix=1/(Math.abs(dx)<.000001?.000001:dx),iz=1/(Math.abs(dz)<.000001?.000001:dz);
   let limit=range;
   for(const o of this.within(x,z,x+range*dx,z+range*dz)){
+   if(o===skip)continue;
    const ax=(o.l-x)*ix,bx=(o.r-x)*ix;
    let a=Math.max(0,Math.min(ax,bx)),end=Math.min(limit,Math.max(ax,bx));
    if(a>end)continue;
    const az=(o.b-z)*iz,bz=(o.t-z)*iz;
    a=Math.max(a,Math.min(az,bz));end=Math.min(end,Math.max(az,bz));
    if(a>end)continue;
-   if(y+a*dy<=o.h)limit=a;
-   else if(dy<0&&y+dy*end<o.h)limit=(o.h-y)/dy;
+   let at;
+   if(y+a*dy<=o.h)at=a;
+   else if(dy<0&&y+dy*end<o.h)at=(o.h-y)/dy;
+   if(at!==undefined&&at<limit){limit=at;if(impact)impact.object=o}
   }
   return limit;
  }

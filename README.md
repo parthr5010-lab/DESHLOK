@@ -17,6 +17,8 @@ Play on the existing public site. A local server build uses Node 24, `npm run bu
 
 Everyone lands with **fists**. Open nearby loot with G, use I for inventory and press T near a knocked teammate for a four-second rescue. The armory is a reference catalogue. Find weapons in play.
 
+**Cars** appear in cyan on the expanded map. Tap one during flight for a nearby drop. Approach on foot and choose **Drive** or **Ride along** (J). Use the stick or W/S and A/D for throttle, reverse and steering. Choose **Exit car** to brake and step out. A passenger can leave at low speed and takes the wheel if the driver exits. Monitor fuel and damage on the dashboard. Occupants must get out to use weapons or loot.
+
 **Bot training** is separate solo practice with 11 labelled opponents and three difficulty levels. It needs the selected map. Training results do not affect online records.
 
 There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. On a temporary disconnect or reload, the original tab tries to restore your seat. There is a 24-second grace period from the last server update. Leaving the match clears this checkpoint. If clipboard access fails, select the link displayed below the invitation button. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.
@@ -25,15 +27,16 @@ There are no bots in online matchmaking. **Game server** is the default for host
 
 ## Coverage
 
-79 separate two-kilometre sectors cover parts of all 36 states and union territories. Choose a state and district or search for a city, village or landmark. Select Gujarat to see five Ahmedabad sectors, including Kankaria Lake. Ground shapes use real map coordinates. The Sabarmati, Atal Bridge centre line, SG Highway and named BRTS ways appear in their respective sectors. Buildings use sampled OSM outlines, simplified collision, estimated heights when necessary and illustrative façade textures. Cars are parked scenery, plates and storefronts are fictional. Water slows movement. The interior ground plane is level. Elevation informs the outer terrain. NASA imagery is for regional context. This is neither a continuous map of India nor a road navigation product.
+79 separate two-kilometre sectors cover parts of all 36 states and union territories. Choose a state and district or search for a city, village or landmark. Select Gujarat to see five Ahmedabad sectors, including Kankaria Lake. Ground shapes use real map coordinates. The Sabarmati, Atal Bridge centre line, SG Highway and named BRTS ways appear in their respective sectors. Buildings use sampled OSM outlines, simplified collision, estimated heights when necessary and illustrative façade textures. Vehicle positions, number plates and storefronts are fictional. Water slows movement. The interior ground plane is level. Elevation informs the outer terrain. NASA imagery is for regional context. This is neither a continuous map of India nor a road navigation product.
 
-See [geographic sources and rebuild steps](data/SOURCES.md). Artwork and the texture atlas use project assets. The radio, controls, weapons and profile storage continue from version 6. Existing local save keys are kept for compatibility. Three legacy test environments are inaccessible in the menu. The private Git history retains the original six revisions. No credentials for hosting, databases or private relays belong in the client or Git.
+See [geographic sources and rebuild steps](data/SOURCES.md). Artwork and the texture atlas use project assets. The radio, controls, weapons and profile storage continue from version 6. Existing local save keys are kept for compatibility. Three legacy test environments are inaccessible in the menu. The Git history retains the original six revisions. No credentials for hosting, databases or private relays belong in the client or Git.
 
 ## Code
 
 See [development progress](PROGRESS.md) for completed work, test boundaries and next steps.
 
 - `dist/wardrobe.js`, `clothes.js`, `faces.webp` build the shared outfit and 3D preview.
+- `dist/vehicles.js` handles driving, teammate seats, collision checks, vehicle damage and checkpoint data.
 - `dist/training.js` implements the local bot controller.
 
 - `dist/brand.js`, `game.webmanifest`, `index.html`, `setup.js`, `locale.js`, `india.css` handle branding, selection and controls.

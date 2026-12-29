@@ -4,6 +4,7 @@ import {memoryDB} from '../server/local.mjs';
 import '../dist/locations.js';
 import '../dist/island.js';
 import '../dist/india.js';
+import '../dist/vehicles.js';
 import '../dist/match.js';
 import '../dist/wardrobe.js';
 import '../dist/network.js';

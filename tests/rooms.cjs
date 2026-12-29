@@ -1,6 +1,6 @@
 // In-process transport for deterministic client/host protocol tests. Live WebRTC needs separate browser sessions.
 const assert=require('node:assert/strict');
-for(const f of ['brand','locations','island','india','match','render','wardrobe','network'])require('../dist/'+f+'.js');
+for(const f of ['brand','locations','island','india','vehicles','match','render','wardrobe','network'])require('../dist/'+f+'.js');
 const D=global.Drop,arena=Battlefields[0].id,g=require('../dist/maps/'+arena+'.json');
 D.India.loaded.set(arena,g);
 const cb=()=>({status(){},lost(e){throw Error(e)},roster(opts,id){this.rosterId=id;this.n=opts.ready},begin(o,i,seed){this.room.game=new D.Match(seed,false,{...o,me:i})}});

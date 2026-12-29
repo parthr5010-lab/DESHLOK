@@ -161,3 +161,12 @@
 .tryon>div{gap:clamp(4px,.7cqw,10px);padding-inline:2.6%}
 .tryon .secondary{flex:1;min-width:0;min-height:36px;padding-inline:3px;font-size:clamp(15px,1.6cqw,21px)}
 .tryon .secondary[aria-pressed=true]{color:var(--gold);border-color:#ffbf4e;background:#44341e}
+
+/* In-car controls remain outside the combat layer and clear of the left stick. */
+#mapcar{display:block;color:#70f5ed;margin-top:7px;max-width:18cqw;margin-left:auto}
+#ride,#dashboard{position:absolute;z-index:3;color:#fff8e9;border:1px solid #fff5;background:#071927ec;box-shadow:0 5px 18px #0004}
+#ride{right:max(18cqw,var(--px));top:39%;min-height:43px;padding:8px 15px;font-weight:800;font-size:clamp(12px,2.7cqh,16px);border-radius:7px;color:#09202a;background:#73e7df}
+#dashboard{bottom:calc(var(--pb) + 3cqh);left:50%;transform:translateX(-50%);width:min(46cqw,320px);text-align:center;padding:6px 8px;border-radius:7px;line-height:1.4;font-size:clamp(11px,2.5cqh,15px)}
+#dashboard strong{display:block;color:#7aece3;font:bold 1.5em Space,system-ui}
+#dashboard small{display:block;color:#c6d4d9;font-size:.92em}
+#hud:has(#map.big) :is(#dashboard,#ride),#hud:has(#inventory:not([hidden])) #ride{visibility:hidden}

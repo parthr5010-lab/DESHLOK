@@ -10,7 +10,7 @@ Made in India. Built for the World.
 
 Play on the existing public site. A local server build uses Node 24, `npm run build` and `npm run dev`. Opening a single HTML file cannot load sector data. For the legacy direct-only variant, serve the original client files over HTTPS without the generated server directory. The Android package identifier in the brand configuration is a proposal. This repository publishes a landscape browser game.
 
-1. Choose a sector, team size and lighting. Choose **Clothes** to rotate and customize your character. Save the outfit to carry it into matches.
+1. Choose a sector, team size and lighting. Choose **Clothes** to rotate and customize your character. Use **Walk** to inspect the outfit in motion or **Face** for a closer view. Save the outfit to carry it into matches.
 2. **Find match** uses a shared queue for the same location and team size. Server matchmaking starts when two complete teams of one, two or four people have downloaded the sector.
 3. For **Private room**, the host shares a seven-character code or a link. Joining an invitation still requires a tap on Join. Choose the same connection type on both devices. Others join with that code. A room accepts at most 16 players. Seats fill in join order. Wait until every device has loaded the map and both sides have complete teams.
 4. Mark your landing on the minimap, jump, steer, collect supplies and stay inside the ring. Day, rainy night and automatic time use the same clock for all players.

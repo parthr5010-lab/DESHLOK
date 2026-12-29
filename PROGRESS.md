@@ -12,6 +12,10 @@ Continues the private GitHub history at 4302299 and production version 7. The ex
 - Solo training has eleven explicitly labelled bots. Difficulty changes response, sight and accuracy. Bots jump, steer, scavenge, seek cover, move towards safety, heal and fight. They do not drive. Training never enters matchmaking or updates online results.
 - Rendering now adapts internal resolution to recent frame times. The HUD shows measured FPS. No device-specific frame rate is guaranteed.
 
+## Character motion and preview
+
+The Clothes preview now has an independent Walk toggle alongside Face and 360°. The updated head uses the same texture atlas sampled at the visible surface in the preview. Hair follows a curved mesh. The character uses weighted torso twist, foot lift, arm swing and hit reactions in addition to joint IK. The scarf, straps, cuffs and boots have new geometry. This remains an original procedural rig. Photorealism and full skinning are still in progress.
+
 ## Map expansion
 
 The original 78 map files are byte-identical to version 8. Added Ahmedabad · Kankaria Lake with an OSM shoreline, BRTS and the lakeside walkway, 488 road sections, 1,734 building footprints and new elevation and satellite data. Nagina Wadi garden props and paving are reconstructed. Select a district or search for a city, village or landmark. The 79 sectors cover parts of 36 states and union territories. The filter includes 34 Gujarat districts. The cache holds at most four sector data files and refreshes recently viewed entries.
@@ -25,6 +29,10 @@ HTTPS matchmaking and private rooms now use a Worker with D1 checkpoints, server
 A live two-client protocol check reached victory. Eight concurrent clients exposed a 503 during the seventh simultaneous join. Private room entry and readiness now each use a single conditional database write. Live input is queued per room, processed in batches and acknowledged only after the checkpoint is committed. The lobby now displays selectable invitation URLs, keeps close buttons above headings and restores a seat on same-tab reload during the reconnect window. Leaving explicitly discards the room reference.
 
 ## Verification
+
+After the concurrent-join fix, eight scripted clients joined one private Kankaria room on the live v11 deployment. All became ready, dropped unarmed on the same flight, and saw the surviving squad win after the other squad left. This was a protocol test. Requests took several seconds from the test environment. It does not establish competitive latency or a match with eight real people.
+
+Chrome preview checked both faces and the walking toggle. The character regression test checks both rigs with three hairstyles, crouching, knockdown, gear, the elbow solve, finite mesh coordinates, level of detail and preservation of the simulation state.
 
 Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. Chrome also selected Ahmedabad district and Kankaria Lake, opened a private server room and copied the invitation. Local SQL tests cover concurrent joins, readiness, 1v1, 2v2 and 4v4 protocol seats, retries, equipment, victory and session expiry. Two automated client instances played a local match. All 79 packaged maps were fetched in the Worker test. Chrome preview restored the same host and room on reload and returned to the lobby after leaving. Tests also covered eight concurrent inputs, repeated jumps, private squad callouts, a reload in flight and victory. Physical phone measurements are pending.
 

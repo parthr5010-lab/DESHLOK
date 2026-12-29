@@ -494,7 +494,7 @@ class Match{
    const m=this.me;if(!m.alive)return;
    if(m.down){
     m.duck=1;m.ads=false;m.move=0;
-    if(!predict){m.down-=dt;if(m.down<=0)this.hurt(m,10000,this.actors[m.knockedBy]||null,true)}
+    if(!predict){m.down=Math.max(0,m.down-dt);if(!m.down)this.hurt(m,10000,this.actors[m.knockedBy]||null,true)}
     return;
    }
    if(m.rescue&&!predict){

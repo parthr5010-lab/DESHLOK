@@ -13,7 +13,7 @@ class Mesh{
  set(x=0,y=0,z=0,a=0){
    this.x=x;this.y=y;this.z=z;this.c=cos(a);this.s=sin(a);return this;
  }
- reset(){this.count=0;this.tint=0;this.set();return this}
+ reset(){this.count=0;this.tint=0;this.mat=0;this.faceSample=null;this.set();return this}
  add(x,y,z,col){
    const n=this.count;
    if(n>=this.data.length){
@@ -223,6 +223,12 @@ function createGpu(gl){
   float NoV=clamp(dot(N,V),.01,1.);
   vec3 lighting=vec3(.23,.39,.56)*(moving>.5?1.61:1.)+.16*max(0.,dot(N,normalize(vec3(.36,.47,.8))));
   color*=mix(vec3(1.),lighting,night);
+  if(material==15.){
+   float rim=pow(1.-NoV,2.);
+   float diffusion=clamp(dot(N,normalize(vec3(-.4,.79,.57)))*.56+.6,.2,1.);
+   color*=.73+.38*diffusion;
+   color+=rim*mix(vec3(.073,.06,.047),vec3(.034,.058,.086),night);
+  }
   if(road||paint||chrome){
    // GGX specular, Schlick Fresnel and Smith visibility.
    vec3 L=normalize(vec3(.36,.47,.8)),H=normalize(V+L);
@@ -467,7 +473,11 @@ class Scanline{
       col=mix(col,tint,dark);
     }
     col|=0xff000000;
-    if(m.terrain&&(mat===1||mat===2||mat===7||mat===8||mat===9||mat>=11&&mat<=13)){
+    if(mat===14&&m.faceSample){
+      col=(col&0xffffff)|(244<<24);
+    }else if(mat===15&&c.studio){
+      col=(col&0xffffff)|(245<<24);
+    }else if(m.terrain&&(mat===1||mat===2||mat===7||mat===8||mat===9||mat>=11&&mat<=13)){
       col=(col&0xffffff)|((230+mat)<<24);
     }else{
       const haze=clamp(((z0+z1+z2)/3-32)/(530+4070*clamp(c.alt/315,0,1)),0,.97);
@@ -480,7 +490,7 @@ class Scanline{
  }
  // Recover the world-space hit from reciprocal depth. Only shade visible
  // surfaces, including the ground right at the camera and the far coast.
- materials(c){
+ materials(c,model){
   const w=this.w,h=this.h,pix=this.color,dep=this.depth,noise=terrainField();
   const f=c.focal*h/c.h,range=1/(530+4070*clamp(c.alt/315,0,1)),mist=pack(c.fog)&0xffffff;
   const red=mist&255,green=(mist>>8)&255,blue=mist>>16;
@@ -493,7 +503,22 @@ class Scanline{
     const d=1/dep[i],u=(x-w*.5)/f,X=c.x+(ax+u*c.rx)*d,Z=c.z+(az+u*c.rz)*d;
     const haze=clamp((d-32)*range,0,tag===239?.82:.97);
     let n=0,contrast=1;
-    if(tag>=241&&tag<=243){
+    if(tag===244&&model.faceSample){
+      pix[i]=pack(model.faceSample(X,c.y+ay*d,Z));continue;
+    }
+    if(tag===245){
+      // Project a fine weave in model space so fabric stays attached as it turns.
+      const Y=c.y+ay*d,U=X*model.c-Z*model.s,V=X*model.s+Z*model.c;
+      n=.00068*lookup((U+V)*280,Y*330)+.021*sin((U-V+Y)*1430);
+      if(x&&x<w-1&&y&&y<h-1){
+       const dx=(dep[i-1]-dep[i+1])*d*f*.5,dy=(dep[i-w]-dep[i+w])*d*f*.5;
+       const inv=1/Math.sqrt(dx*dx+dy*dy+1);
+       const l=clamp((.46-.56*dx+.58*dy)*inv,-1,1);
+       const rim=(1-inv)**3;
+       n+=.28*l+.23*rim-.048;
+       if(inv<.04)n-=.16;
+      }
+    }else if(tag>=241&&tag<=243){
       if(cpuAtlas){
        const Y=c.y+ay*d,U=Math.floor((X+Z)*(tag===242?73:57))&511,V=Math.floor(-Y*(tag===243?155:79))&511;
        const pixel=cpuAtlas[(V+(tag===243?512:0))*1024+U+(tag===242?512:0)]&0xffffff;
@@ -560,7 +585,7 @@ class Scanline{
  }
  render(c,a,b){
   this.wet=c.night&&c.alt<42;
-  this.color.fill(0);this.depth.fill(0);this.draw(c,a);this.draw(c,b);this.materials(c);
+  this.color.fill(0);this.depth.fill(0);this.draw(c,a);this.draw(c,b);this.materials(c,b);
   if(this.wet)this.rainMirror(c,a);
   else if(this.last){this.last=this.facades=null}
   this.ctx.putImageData(this.image,0,0);

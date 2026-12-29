@@ -2,6 +2,7 @@
 (function(D){
 'use strict';
 const dictionary=new Map([
+ ["Walk",["ચાલ","चाल"]],
  ["Room invitation",["રૂમની લિંક","कमरे का लिंक"]],
  ["Select the link to copy it.",["કૉપી કરવા લિંક પસંદ કરો.","कॉपी करने के लिए लिंक चुनें।"]],
  ["Rejoining match…",["ફરી મૅચમાં જોડાઈ રહ્યા છીએ…","मैच से फिर जुड़ रहे हैं…"]],

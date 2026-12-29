@@ -20,9 +20,13 @@ The original 78 map files are byte-identical to version 8. Added Ahmedabad · Ka
 
 HTTPS matchmaking and private rooms now use a Worker with D1 checkpoints, server-side simulation, a per-room revision check, anonymous session tokens, input bounds, duplicate input rejection and a 24-second reconnect window. The server advances in fixed steps when requests arrive. Added link invitations, measured request time and four preset squad messages. Optional direct rooms still use PeerJS. The next network milestone is testing real devices under load and reducing latency.
 
+## Multiplayer stability update
+
+A live two-client protocol check reached victory. Eight concurrent clients exposed a 503 during the seventh simultaneous join. Private room entry and readiness now each use a single conditional database write. Live input is queued per room, processed in batches and acknowledged only after the checkpoint is committed. The lobby now displays selectable invitation URLs, keeps close buttons above headings and restores a seat on same-tab reload during the reconnect window. Leaving explicitly discards the room reference.
+
 ## Verification
 
-Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. Chrome also selected Ahmedabad district and Kankaria Lake, opened a private server room and copied the invitation. Local SQL tests cover concurrent joins, readiness, 1v1, 2v2 and 4v4 protocol seats, retries, equipment, victory and session expiry. Two automated client instances played a local match. All 79 packaged maps were fetched in the Worker test. Physical phone measurements are pending.
+Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. Chrome also selected Ahmedabad district and Kankaria Lake, opened a private server room and copied the invitation. Local SQL tests cover concurrent joins, readiness, 1v1, 2v2 and 4v4 protocol seats, retries, equipment, victory and session expiry. Two automated client instances played a local match. All 79 packaged maps were fetched in the Worker test. Chrome preview restored the same host and room on reload and returned to the lobby after leaving. Tests also covered eight concurrent inputs, repeated jumps, private squad callouts, a reload in flight and victory. Physical phone measurements are pending.
 
 ## Open work
 

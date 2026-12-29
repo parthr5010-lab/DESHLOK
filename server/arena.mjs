@@ -11,6 +11,7 @@ const dataHeaders={'Content-Type':'application/json','Cache-Control':'private, n
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:dataHeaders});
 const reject=(message,status=400)=>json({error:message},status);
 const MAX_IDLE=24000;
+const ROOM_CAP=16;
 const mapCache=new Map();
 const bounded=(v,n)=>Number.isSafeInteger(v)&&v>=0&&v<n;
 async function identity(s){
@@ -108,6 +109,87 @@ function roomView(r,id,game){
  }
  return answer;
 }
+// A private lobby has fixed membership during launch. Joining or marking a seat
+// ready is a single conditional write, including when eight phones tap together.
+// Expired seats and other transitions use the general revision-checked path.
+async function lobbyWrite(query,p,who,now){
+ const guard=`code=? AND expires>? AND json_extract(body,'$.quick')=0
+  AND json_type(body,'$.world') IS NULL
+  AND NOT EXISTS (SELECT 1 FROM json_each(body,'$.seats') WHERE json_extract(value,'$.at')<?)`;
+ let row;
+ if(p.op==='join'){
+  row=await query(`UPDATE match_rooms SET
+   body=json_insert(body,'$.seats[#]',json(?)),revision=revision+1,expires=?
+   WHERE ${guard} AND json_array_length(body,'$.seats')<?
+   AND NOT EXISTS (SELECT 1 FROM json_each(body,'$.seats') WHERE json_extract(value,'$.identity')=?)
+   RETURNING body`,JSON.stringify(seat(who,p,now)),now+45000,p.code,now,now-MAX_IDLE,ROOM_CAP,who).first();
+ }else if(p.op==='sync'&&typeof p.arena==='string'){
+  row=await query(`UPDATE match_rooms SET
+   body=(SELECT json_set(match_rooms.body,'$.seats['||key||'].ready',json('true'),
+    '$.seats['||key||'].at',?) FROM json_each(match_rooms.body,'$.seats')
+    WHERE json_extract(value,'$.identity')=?),
+   revision=revision+1,expires=?
+   WHERE ${guard} AND json_extract(body,'$.arena')=?
+   AND EXISTS (SELECT 1 FROM json_each(body,'$.seats') WHERE json_extract(value,'$.identity')=?)
+   RETURNING body`,now,who,now+45000,p.code,now,now-MAX_IDLE,p.arena,who).first();
+ }
+ if(!row)return null;
+ const room=JSON.parse(row.body);
+ return json(roomView(room,room.seats.findIndex(s=>s.identity===who),null));
+}
+// Append authenticated commands atomically. The next successful checkpoint
+// processes a whole prefix, preserving arrivals during the simulation step.
+// Competing writers reuse the committed result instead of replaying actions.
+async function liveInput(query,p,who,now,readMap){
+ const entry={who,at:now,op:p.op,seq:p.seq,ack:p.ack,keys:p.keys,actions:p.actions};
+ let row=await query(`UPDATE match_rooms SET body=json_insert(
+  json_insert(body,'$.inbox',json('[]')),'$.inbox[#]',json(?))
+  WHERE code=? AND expires>? AND json_type(body,'$.world')='object'
+  AND coalesce(json_array_length(body,'$.inbox'),0)<48
+  AND EXISTS (SELECT 1 FROM json_each(body,'$.seats')
+   WHERE json_extract(value,'$.identity')=? AND json_extract(value,'$.at')>=?
+   AND json_extract(value,'$.left')=0)
+  RETURNING body,revision`,JSON.stringify(entry),p.code,now,who,now-MAX_IDLE).first();
+ if(!row)return null;
+ let ticket;
+ for(let retry=0;retry<=ROOM_CAP;retry++){
+  const room=JSON.parse(row.body),id=room.seats.findIndex(s=>s.identity===who);
+  const pending=room.inbox||[],done=room.processed||0;
+  if(id<0)return reject('Your seat expired.',403);
+  ticket??=done+pending.length;
+  const game=await build(room,readMap);
+  if(done>=ticket){
+   if(p.op==='leave')return json({left:true});
+   if(room.seats[id].left)return reject('Your seat expired.',403);
+   return json(roomView(room,id,game));
+  }
+  let at=room.tick;
+  for(const rec of pending){
+   const index=room.seats.findIndex(s=>s.identity===rec.who);
+   const me=room.seats[index];
+   if(!me||me.left)continue;
+   at=Math.max(at,rec.at);
+   play(room,game,index,rec,at);
+   me.at=at;
+   if(bounded(rec.ack,me.seen+1))me.pending=me.pending.filter(e=>e[0]>rec.ack);
+  }
+  saveWorld(room,game);
+  room.processed=done+pending.length;
+  delete room.inbox;
+  const update=await query(`UPDATE match_rooms SET body=json_set(?,'$.inbox',
+    json((SELECT json_group_array(json(value)) FROM json_each(match_rooms.body,'$.inbox') WHERE key>=?))),
+    revision=revision+1,expires=? WHERE code=? AND revision=?`,
+    JSON.stringify(room),pending.length,at+(game.state==='over'?25000:45000),room.code,row.revision).run();
+  if(update.meta.changes){
+   if(p.op==='leave')return json({left:true});
+   if(room.seats[id].left)return reject('Your seat expired.',403);
+   return json(roomView(room,id,game));
+  }
+  row=await query('SELECT body,revision FROM match_rooms WHERE code=?',p.code).first();
+  if(!row)return reject('Your seat expired.',403);
+ }
+ return reject('Retrying room sync.',503);
+}
 async function handleRoom(db,p,token,readMap,clock){
  if(!['create','join','find','sync','launch','leave'].includes(p.op))return reject('Unknown request.');
  const opening=p.op==='create'||p.op==='find';
@@ -118,7 +200,18 @@ async function handleRoom(db,p,token,readMap,clock){
  if(opening){
   await query('DELETE FROM match_rooms WHERE code IN (SELECT code FROM match_rooms WHERE expires<=? ORDER BY expires LIMIT 64)',clock()).run();
  }
- for(let retry=0;retry<6;retry++){
+ if(!opening){
+  const now=clock();
+  if(p.op==='join'||p.op==='sync'&&!p.active){
+   const response=await lobbyWrite(query,p,who,now);
+   if(response)return response;
+  }
+  if(p.op==='sync'||p.op==='leave'){
+   const response=await liveInput(query,p,who,now,readMap);
+   if(response)return response;
+  }
+ }
+ for(let retry=0;retry<=ROOM_CAP;retry++){
   const now=clock();
   const row=queue?await query('SELECT * FROM match_rooms WHERE queue_key=?',queue).first():
     opening?null:await query('SELECT * FROM match_rooms WHERE code=?',p.code).first();
@@ -133,12 +226,23 @@ async function handleRoom(db,p,token,readMap,clock){
    if(row&&row.expires<=now)await query('DELETE FROM match_rooms WHERE code=? AND revision=? AND expires<=?',row.code,row.revision,now).run();
    continue;
   }
-  const r=JSON.parse(row.body),cap=r.quick?2*r.team:16;
-  if(!r.world){
+  const r=JSON.parse(row.body),cap=r.quick?2*r.team:ROOM_CAP;
+  if(r.world){
+   const id=r.seats.findIndex(s=>s.identity===who);
+   if(id<0&&p.op==='join')return reject('This room is full or in a match.',409);
+   if(id<0||r.seats[id].left||now-r.seats[id].at>MAX_IDLE)return reject('Your seat expired.',403);
+   if(p.op==='launch'&&id!==0)return reject('Only the host can start.',403);
+   // Launch may have won a race with the lobby update above.
+   if(p.op==='sync'||p.op==='leave')return (await liveInput(query,p,who,now,readMap))||reject('Retrying room sync.',503);
+   return json(roomView(r,id,await build(r,readMap)));
+  }
+  const waitingCount=r.seats.length;
+  {
    // Preserve a single waiting queue for the same sector. Once a full queue has
    // been sealed a later group may already be waiting under the original key.
    if(r.quick&&!row.queue_key&&r.seats.some(s=>now-s.at>MAX_IDLE||p.op==='leave'&&s.identity===who)){
-    await query('DELETE FROM match_rooms WHERE code=? AND revision=?',row.code,row.revision).run();
+    const del=await query('DELETE FROM match_rooms WHERE code=? AND revision=?',row.code,row.revision).run();
+    if(!del.meta.changes)continue;
     return reject('Team incomplete. Find another match.',409);
    }
    r.seats=r.seats.filter(s=>now-s.at<=MAX_IDLE);
@@ -153,11 +257,14 @@ async function handleRoom(db,p,token,readMap,clock){
   if(me.left)return reject('Your seat expired.',403);
   if(r.world&&now-me.at>MAX_IDLE)return reject('Your seat expired.',403);
   if(p.op==='launch'&&id!==0)return reject('Only the host can start.',403);
+  // Avoid rewriting a full lobby for every idle heartbeat.
+  if(p.op==='sync'&&me.ready&&now-me.at<4500&&r.seats.length===waitingCount)
+   return json(roomView(r,id,null));
   if(p.op==='sync'&&p.arena===r.arena)me.ready=true;
   const count=r.seats.length;
-  const start=!r.world&&count>=r.team*2&&count%r.team===0&&r.seats.every(s=>s.ready)&&(r.quick||p.op==='launch');
-  if(!r.world&&p.op==='launch'&&!start)return reject('Wait for complete teams.',409);
-  if(!r.world&&p.op==='leave'){
+  const start=count>=r.team*2&&count%r.team===0&&r.seats.every(s=>s.ready)&&(r.quick||p.op==='launch');
+  if(p.op==='launch'&&!start)return reject('Wait for complete teams.',409);
+  if(p.op==='leave'){
    r.seats.splice(id,1);
    if(!r.seats.length){
     if((await query('DELETE FROM match_rooms WHERE code=? AND revision=?',row.code,row.revision).run()).meta.changes)return json({left:true});
@@ -166,7 +273,7 @@ async function handleRoom(db,p,token,readMap,clock){
   }
   let game;
   if(start){r.tick=now;r.seats.forEach(s=>{s.at=now})}
-  if(start||r.world){
+  if(start){
    game=await build(r,readMap);
    play(r,game,id,p,now);saveWorld(r,game);
   }

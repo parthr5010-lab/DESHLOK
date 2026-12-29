@@ -45,3 +45,34 @@ assert(before!==one.game.me.x);
 two.close();await new Promise(done=>setImmediate(done));await send(one);
 assert(one.complete);assert.equal(one.game.me.place,1);one.close();
 console.log('Two client lifecycles with shared gear, movement, drop and victory passed');
+// A reload keeps the tab session. It must not create another player, trigger a
+// second jump, reset the selected kit, or let a new browser claim that seat.
+const cache=new Map();
+globalThis.sessionStorage={
+ getItem:k=>cache.get(k)||null,
+ setItem:(k,v)=>cache.set(k,v),
+ removeItem:k=>cache.delete(k)
+};
+const host=client(true);await send(host,'create');await send(host);
+assert.equal(Drop.Online.lastRoom(),host.code);
+host.close(false);
+const resumed=client(false,Drop.Online.lastRoom());
+resumed.opts.resuming=true;
+await send(resumed,'sync');assert.equal(resumed.id,0);assert(resumed.owner);
+assert.equal(resumed.ready,1);
+const saved=new Map(cache);cache.clear();
+const guest=client(false,resumed.code);await send(guest,'join');await send(guest);
+cache.clear();for(const [k,v] of saved)cache.set(k,v);
+resumed.launch();await send(resumed);await send(guest);
+assert(resumed.started&&resumed.game.actors.length===2);
+resumed.action('exit');await send(resumed);resumed.close(false);
+now+=1200;
+const back=client(false,Drop.Online.lastRoom());
+back.opts.resuming=true;
+await send(back,'sync');assert.equal(back.id,0);
+assert.equal(back.game.me.air,2);assert.equal(back.game.me.wep,-1);
+assert.equal(back.game.actors.length,2);
+assert(back.seq>=resumed.seq);
+back.close();assert.equal(Drop.Online.lastRoom(),'');
+guest.close();await new Promise(done=>setImmediate(done));
+console.log('Tab reload restores lobby host and in-flight player, explicit leave clears checkpoint');

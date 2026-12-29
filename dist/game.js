@@ -310,27 +310,38 @@ function configure(tab){
 }
 let connectionNumber=0;
 function cancel(){
- connectionNumber++;$('roomtitle').textContent=t('Private room');
+ connectionNumber++;$('shareURL').hidden=true;$('shareURL').value='';$('roomtitle').textContent=t('Private room');
  room?.close();room=null;$('roomhome').hidden=false;$('waiting').hidden=true;$('connection').textContent='';
 }
 function home(){cancel();match=null;show('home');stats()}
 function multi(){cancel();match=null;show('room');connectionLabels()}
 $('callMenu').onclick=()=>{$('calls').hidden=!$('calls').hidden};
 all('#calls button').forEach((b,i)=>b.onclick=()=>{if(room?.remote&&mode==='play')room.action('call',i);$('calls').hidden=true});
+const shareURL=$('shareURL');
+shareURL.onclick=()=>shareURL.select();
 on('invite',async()=>{
  if(!room||!room.code||room.quick)return;
  const url=new URL(location.pathname,location.origin);
  url.hash=(room.remote?'room=':'direct=')+room.code;
- try{await navigator.clipboard.writeText(url.href);flash('Invite link copied')}
- catch{flash('Copy the room code instead.')}
+ const sender=room;
+ shareURL.value=url.href;shareURL.hidden=false;
+ try{
+  await navigator.clipboard.writeText(url.href);
+  if(room===sender)flash('Invite link copied')
+ }catch{
+  if(room!==sender)return;
+  shareURL.focus();shareURL.select();
+  let copied=false;try{copied=document.execCommand('copy')}catch{}
+  flash(copied?'Invite link copied':'Select the link to copy it.')
+ }
 });
-async function enter(owner,quick=false){
+async function enter(owner,quick=false,resuming=false){
  const number=++connectionNumber;
  const code=$('code').value.replace(/[ -]/g,'').trim().toUpperCase();
  if(!owner&&!/^[A-HJ-NP-Z2-9]{7}$/.test(code)){
   $('connection').textContent=t('Enter the seven characters from the host.');return;
  }
- if(!owner||quick)expand();
+ if(!resuming&&(!owner||quick))expand();
  enable();$('roomhome').hidden=true;$('waiting').hidden=false;
  $('roomtitle').textContent=t(quick?'Find match':'Private room');$('needplayers').textContent='';
  $('launch').hidden=!owner||quick;$('launch').disabled=true;$('copy').hidden=!owner||quick;$('players').replaceChildren();
@@ -342,16 +353,17 @@ async function enter(owner,quick=false){
   }
  }
  if(number!==connectionNumber)return;
- const useServer=hosted&&(quick||$('transport').value==='server');
+ const useServer=hosted&&(resuming||quick||$('transport').value==='server');
  const RoomType=useServer?D.Online:D.Room;
  $('invite').hidden=true;
- const r=new RoomType(owner,{...prefs,touch:mobile,code,quick},{
+ const r=new RoomType(owner,{...prefs,touch:mobile,code,quick,resuming},{
    status:msg=>{if(room===r)$('connection').textContent=t(msg)},
    lost:msg=>{if(room!==r)return;multi();$('connection').textContent=t(msg)},
    roster:(opts,id)=>{
     if(room!==r)return;
     $('launch').hidden=!r.owner||r.quick;$('copy').hidden=!r.owner||r.quick||!r.code;
     $('copy').firstElementChild.textContent=r.code;
+    $('roomtitle').textContent=t(r.quick?'Find match':'Private room');
     $('invite').hidden=!r.owner||r.quick||!r.code;
     const count=opts.guns.length,needed=Math.max(opts.teamSize*2,Math.ceil(count/opts.teamSize)*opts.teamSize);
     $('launch').disabled=opts.ready!==count||count!==needed;
@@ -418,7 +430,13 @@ on('copy',async()=>{
 });
 function quickMatch(){multi();enter(true,true)}
 const invitation=/^#(direct|room)=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash);
-if(invitation){
+function resumeSeat(){
+ const code=hosted&&D.Online.lastRoom();
+ if(!code||room||invitation&&(invitation[1]!=='room'||code!==invitation[2]))return false;
+ $('intro').hidden=true;$('code').value=code;$('transport').value='server';
+ multi();enter(false,false,true);return true;
+}
+if(!resumeSeat()&&invitation){
  $('intro').hidden=true;
  $('code').value=invitation[2];$('transport').value=invitation[1]==='direct'?'direct':'server';
  multi();
@@ -579,4 +597,8 @@ function frame(){
 }
 function loop(){if(!running())return;frame();if(running())loopID=requestAnimationFrame(loop)}
 addEventListener('pagehide',()=>room?.close(!room.remote));
+addEventListener('pageshow',e=>{
+ if(!e.persisted||!room?.remote||!room.dead)return;
+ home();resumeSeat()
+});
 })(globalThis.Drop);

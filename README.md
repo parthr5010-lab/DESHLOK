@@ -19,7 +19,7 @@ Everyone lands with **fists**. Open nearby loot with G, use I for inventory and 
 
 **Bot training** is separate solo practice with 11 labelled opponents and three difficulty levels. It needs the selected map. Training results do not affect online records.
 
-There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. Up to 24 seconds of temporary disconnection are tolerated in the same tab. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.
+There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. On a temporary disconnect or reload, the original tab tries to restore your seat. There is a 24-second grace period from the last server update. Leaving the match clears this checkpoint. If clipboard access fails, select the link displayed below the invitation button. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.
 
 **Direct · WebRTC** is optional for private games. Direct WebRTC connections use PeerJS signalling and STUN. Other participants may learn your network address. Restrictive networks may fail without TURN. The host simulates movement, shots, zone changes and loot and sends snapshots. Leaving removes the player. Closing the host ends the room. This peer-hosted version is not a trusted competitive server. No hosted voice relay or 100-player service is included.
 

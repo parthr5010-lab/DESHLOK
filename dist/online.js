@@ -1,7 +1,10 @@
 (function(D){
 'use strict';
 // A tab-scoped, random guest seat. Room invitations contain only the public room code.
-const storage='deshlok.online.seat';
+const storage='deshlok.online.seat',checkpoint='deshlok.online.room';
+function forget(code){
+ try{if(JSON.parse(sessionStorage.getItem(checkpoint))?.code===code)sessionStorage.removeItem(checkpoint)}catch{}
+}
 function identifier(){
  let value;
  try{value=sessionStorage.getItem(storage)}catch{}
@@ -12,6 +15,21 @@ function identifier(){
  return value;
 }
 class Online{
+ static lastRoom(){
+  try{
+   const s=JSON.parse(sessionStorage.getItem(checkpoint));
+   if(s&&/^[A-HJ-NP-Z2-9]{7}$/.test(s.code)&&/^[0-9a-f]{32}$/.test(sessionStorage.getItem(storage))&&
+      Number.isFinite(s.at)&&Date.now()-s.at>=0&&Date.now()-s.at<24000)return s.code;
+   sessionStorage.removeItem(checkpoint);
+  }catch{}
+  return '';
+ }
+ remember(){
+  if(this.id<0||!this.code||this.dead||this.complete)return;
+  const at=Date.now();
+  if(this.storedAt&&at-this.storedAt<1000)return;
+  try{sessionStorage.setItem(checkpoint,JSON.stringify({code:this.code,at}));this.storedAt=at}catch{}
+ }
  constructor(owner,opts,cb){
   this.opts=opts;this.cb=cb;this.owner=owner;this.quick=!!opts.quick;this.remote=true;
   this.code=owner?'':opts.code;this.token=identifier();this.id=-1;
@@ -21,14 +39,14 @@ class Online{
  start(){
   const open=()=>{
    if(this.dead)return;
-   this.cb.status(this.owner?'Opening room…':'Looking for room…');
-   this.exchange(this.quick?'find':this.owner?'create':'join');
+   this.cb.status(this.opts.resuming?'Rejoining match…':this.owner?'Opening room…':'Looking for room…');
+   this.exchange(this.opts.resuming?'sync':this.quick?'find':this.owner?'create':'join');
   };
   if(!navigator.locks?.request)return open();
   navigator.locks.request(GameBrand.seat,{ifAvailable:true},lock=>{
    if(this.dead)return;
    if(!lock)return this.fail('This device already has a room open. Use a different device.');
-   return new Promise(done=>{this.release=done;open()});
+   return new Promise(done=>{this.release=done;this.ownsLock=true;open()});
   }).catch(()=>{if(!this.dead)this.fail('Unable to open a room in this browser.')});
  }
  launch(){
@@ -46,13 +64,13 @@ class Online{
    op=op||(this.launchRequested?'launch':'sync');
    this.launchRequested=false;
    const active=!!m;
-   this.packet={op,code:this.code,arena:this.loaded||o.arena,seq:++this.seq,ack:this.ack,
+   this.packet={op,active,code:this.code,arena:this.loaded||(this.opts.resuming?undefined:o.arena),seq:++this.seq,ack:this.ack,
     ...(active?{actions:this.actions.splice(0,6),keys:{...this.keys,yaw:m.yaw,pitch:m.pitch}}:
     {appearance:o.appearance,touch:o.touch,team:o.teamSize,lighting:o.lighting})};
   }
   let delay=880;
   try{
-   const response=await fetch('/api/room',{method:'POST',headers:this.headers,body:JSON.stringify(this.packet),signal:AbortSignal.timeout(6500),cache:'no-store'});
+   const response=await fetch('/api/room',{method:'POST',headers:this.headers,body:JSON.stringify(this.packet),signal:AbortSignal.timeout(10000),cache:'no-store'});
    if(this.dead)return;
    if(response.status>=500||response.status===429)throw Error('server busy');
    const answer=await response.json();
@@ -64,6 +82,7 @@ class Online{
    this.badAt=null;this.reconnecting=false;
    this.id=id;this.owner=id===0;this.code=code;this.quick=opts.quick;
    this.seq=Math.max(this.seq,answer.seq||0);
+   this.remember();
    if(!this.started){
     const key=[opts.arena,id,opts.guns.length,opts.ready,opts.lighting].join('/');
     if(key!==this.lastDisplay){this.lastDisplay=key;this.cb.roster(opts,id)}
@@ -83,22 +102,25 @@ class Online{
    if(!this.game||!answer.frame)return this.fail('Room data interrupted. Try a new room.');
    try{D.restore(this.game,answer.frame)}catch{return this.fail('Room data interrupted. Try a new room.')}
    this.ack=answer.ack;
-   if(this.game.state==='over'){this.complete=true;return}
+   if(this.game.state==='over'){this.complete=true;forget(this.code);return}
    delay=Math.max(16,(document.hidden?750:this.game.me.alive?120:220)-this.ping);
   }catch(err){
    if(this.dead)return;
    this.badAt??=t;this.reconnecting=true;
    if(!this.started)this.cb.status('Reconnecting…');
    if((!this.code&&this.owner)||performance.now()-this.badAt>18500)return this.fail('Could not connect. Check your network and retry.');
-   delay=490;
+   delay=240+Math.random()*360;
   }finally{
    this.busy=false;
    if(!this.dead&&!this.complete)this.timer=setTimeout(()=>this.exchange(),this.launchRequested?0:delay);
   }
  }
- fail(message){if(this.dead)return;this.close();this.cb.lost(message)}
+ fail(message){if(this.dead)return;
+  if(this.opts.resuming&&this.id<0&&this.ownsLock)forget(this.code);
+  this.close();this.cb.lost(message)}
  close(leaving=true){
   if(this.dead)return;
+  if(leaving&&this.id>=0)forget(this.code);
   this.dead=true;clearTimeout(this.timer);this.release?.();
   if(leaving&&this.id>=0&&this.code&&!this.complete)
    fetch('/api/room',{method:'POST',headers:this.headers,body:JSON.stringify({op:'leave',code:this.code}),keepalive:true}).catch(()=>{});

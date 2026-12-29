@@ -86,3 +86,33 @@ assert(handover.left);
 assert.equal((await req(b.id<c.id?302:303,{...sync,code:lobby.code})).id,0);
 assert.equal((await req(b.id<c.id?303:302,{...sync,code:lobby.code})).id,1);
 console.log('Concurrent join collision and lobby handover passed');
+
+// Simultaneous joining, readiness, launch, duplicate drop actions, team messages,
+// unauthorized controls and graceful exit from one room packed into the same tick.
+const clients=Array.from({length:8},(_,i)=>400+i);
+const eight=await req(clients[0],{...enter,team:4});
+const batch=(ids,opts)=>Promise.all(ids.map(i=>req(i,{code:eight.code,...opts})));
+const friends=await batch(clients.slice(1),{op:'join'});
+assert.equal(new Set([eight,...friends].map(x=>x.id)).size,8);
+const allReady=await batch(clients,{op:'sync',arena:sector});
+assert.equal(Math.max(...allReady.map(x=>x.opts.ready)),8);
+const mission=await req(400,{op:'launch',code:eight.code});
+assert.equal(mission.frame.actors.length,8);
+await req(9999,{op:'sync',active:true,code:eight.code,actions:[['exit']],seq:1},403);
+time+=150;
+const packet={op:'sync',active:true,seq:1,actions:[['exit'],['call',2]]};
+const drop=await batch(clients,packet);
+assert(drop.every(s=>s.active&&s.seed===mission.seed&&s.seq===1));
+time+=50;
+const replay=await batch(clients,packet);
+for(const view of replay){
+ assert(view.frame.actors.every(a=>a[18]===2&&a[12]===-1));
+ assert.equal(view.frame.events.filter(e=>e.detail==='Enemy spotted').length,4)
+}
+const afterDrop=JSON.parse((await db.prepare('SELECT body FROM match_rooms WHERE code=?').bind(eight.code).first()).body);
+assert.equal(afterDrop.processed,16);assert.deepEqual(afterDrop.inbox,[]);
+assert(afterDrop.seats.every(s=>s.actions===1));
+await batch(clients.filter((_,i)=>replay[i].id>=4),{op:'leave'});
+const win=await req(400,{op:'sync',active:true,code:eight.code,seq:2});
+assert.equal(win.frame.state,'over');assert.equal(win.frame.actors[0][14],1);
+console.log('Concurrent 4v4 protocol seats, synchronized drops, squad-only messages, duplicate rejection and victory passed');

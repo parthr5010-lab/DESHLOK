@@ -83,6 +83,7 @@ function play(room,g,id,p,now){
  if(!bounded(p.seq,Number.MAX_SAFE_INTEGER)||p.seq<=player.actions)return;
  player.actions=p.seq;
  const m=g.actors[id],c=p.keys||{};
+ m.fpp=c.fpp===true;
  player.controls={x:input(c.x),z:input(c.z),sprint:c.sprint===true,fire:c.fire===true};
  player.lastInput=now;
  if(m.ride<0&&Number.isFinite(c.yaw))m.yaw=Sim.angle(input(c.yaw,Math.PI));

@@ -390,12 +390,13 @@ function createGpu(gl){
     gl.vertexAttrib4f(2,0,0,0,1);
    }
   }
-  const wet=c.night&&c.alt<65;
+  const wet=c.reflect!==false&&c.night&&c.alt<65;
   mirror(wet?Math.ceil(w/2):1,wet?Math.ceil(h/2):1);
   if(wet)terrain(-1);else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
   scene(w,h);terrain(1);loaded=world;gl.uniform1f(U.moving,1);draw(dynamic,actors,true);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1);
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);use(P);
+  if(c.lean)gl.uniform1f(P.night,0);
   gl.uniform1i(P.scene,5);gl.uniform1f(P.blur,c.speed||0);
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
  };
@@ -584,12 +585,23 @@ class Scanline{
   }
  }
  render(c,a,b){
-  this.wet=c.night&&c.alt<42;
+  this.wet=c.reflect!==false&&c.night&&c.alt<42;
   this.color.fill(0);this.depth.fill(0);this.draw(c,a);this.draw(c,b);this.materials(c,b);
   if(this.wet)this.rainMirror(c,a);
   else if(this.last){this.last=this.facades=null}
   this.ctx.putImageData(this.image,0,0);
  }
+}
+// Cap the internal render target independently of the canvas and touch coordinates.
+function graphics(p={}){
+ if(!p||typeof p!=='object')p={};
+ const detail=['low','medium','high','ultra','custom'].includes(p.detail)?p.detail:'auto';
+ const custom=detail==='custom',frameCap=p.frameCap===30?30:60;
+ const resolution=[50,70,85,100].includes(p.resolution)?p.resolution:85;
+ const ratio=custom?resolution/100:({low:.63,medium:.82,high:1,ultra:1,auto:1})[detail];
+ return {detail,frameCap,ratio,resolution,mirrors:p.mirrors!==false,adaptive:p.adaptive!==false,
+  auto:detail==='auto'||custom&&p.adaptive!==false,reflect:custom?p.mirrors!==false:detail!=='low',
+  pixels:detail==='ultra'?2073600:1350000,fpp:p.fpp===true};
 }
 class Surface{
  constructor(canvas){
@@ -600,6 +612,19 @@ class Surface{
    }catch(e){console.warn('Graphics fallback',String(e));const alt=canvas.cloneNode(false);canvas.replaceWith(alt);canvas=alt;}
    this.canvas=canvas;this.gpu=gpu;this.ratio=1;this.frames=0;this.window=0;
    if(!gpu)this.cpu=new Scanline(canvas);
+   this.configure();
+ }
+ configure(config){
+  const p=this.settings=graphics(config);
+  this.ratio=p.ratio;this.fps=0;this.frames=0;this.window=0;
+  if(this.width)this.size(this.width,this.height);
+ }
+ camera(c){
+  const p=this.settings;
+  c.lean=p.detail==='low'||p.auto&&this.ratio<.67;
+  c.reflect=p.reflect&&!(p.detail==='auto'&&c.lean);
+  c.fine=p.detail==='ultra';
+  return c;
  }
  // Use a long average and a dead band so crowded sectors do not cause resize thrashing.
  adapt(dt){
@@ -607,18 +632,22 @@ class Surface{
   this.frames++;this.window+=dt;
   if(this.window<1.5)return;
   this.fps=Math.round(this.frames/this.window);
-  const scale=clamp(this.ratio+(this.fps<26?-.09:this.fps>48?.04:0),.64,1);
+  const p=this.settings;
+  const low=p.frameCap===30?25:40,high=p.frameCap===30?29:55;
+  const scale=p.auto?clamp(this.ratio+(this.fps<low?-.09:this.fps>=high?.04:0),.45,p.ratio):this.ratio;
   this.window=this.frames=0;
   if(scale===this.ratio)return;
   this.ratio=scale;this.size(this.width,this.height);
  }
  size(w,h){
   this.width=w;this.height=h;
-  const k=this.ratio*(this.gpu?Math.min(devicePixelRatio||1,1.55,Math.sqrt(1350000/(w*h))):Math.min(1.28,Math.sqrt(530000/(w*h))));
-  this.canvas.width=Math.round(w*k);this.canvas.height=Math.round(h*k);
+  const k=this.ratio*(this.gpu?Math.min(globalThis.devicePixelRatio||1,this.settings.detail==='ultra'?2:1.55,Math.sqrt(this.settings.pixels/(w*h))):Math.min(1.28,Math.sqrt((this.settings.detail==='ultra'?740000:530000)/(w*h))));
+  const W=Math.max(1,Math.round(w*k)),H=Math.max(1,Math.round(h*k));
+  if(this.canvas.width===W&&this.canvas.height===H&&(!this.cpu||this.cpu.image))return;
+  this.canvas.width=W;this.canvas.height=H;
   if(this.cpu)this.cpu.resize(this.canvas.width,this.canvas.height);
  }
  send(c,w,d){if(this.gpu)this.gpu(c,w,d);else this.cpu.render(c,w,d)}
 }
-Object.assign(D,{Mesh,tone,mix,Surface,Scanline,setCamera,project});
+Object.assign(D,{graphics,Mesh,tone,mix,Surface,Scanline,setCamera,project});
 })(globalThis.Drop);

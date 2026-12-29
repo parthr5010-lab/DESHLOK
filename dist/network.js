@@ -187,6 +187,7 @@ class Room{
    if(p.t==='leave'){this.remove(h);return}
    if(!this.started||p.t!=='keys'||!this.game||!this.peers.includes(h))return;
    const g=this.game,a=g.actors[h.id];if(!a.alive)return;
+   a.fpp=p.fpp===true;
    const c=this.inputs[h.id]={x:finite(p.x),z:finite(p.z),fire:!!p.fire,sprint:!!p.sprint};
    if(a.ride<0){a.yaw=angle(finite(p.yaw,3.15));a.pitch=finite(p.pitch,.93)}h.lastInput=h.last;
    if(p.action&&h.last-(h.lastAction||0)>25){
@@ -225,7 +226,7 @@ class Room{
  }
  action(action,k){
   const a=this.game.me;
-  if(!this.owner&&this.up&&a.alive)this.up({t:'keys',...this.control,yaw:a.yaw,pitch:a.pitch,action,k});
+  if(!this.owner&&this.up&&a.alive)this.up({t:'keys',...this.control,fpp:a.fpp,yaw:a.yaw,pitch:a.pitch,action,k});
  }
  sendInput(input){
    this.control=input;

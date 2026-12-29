@@ -61,7 +61,7 @@ function stockMap(map,r){
 }
 function soldier(p,i,g){
  const human=!g.training||i===0;
- return {...p,i,human,ride:-1,parking:false,helmet:0,down:0,rescue:0,partner:-1,look:g.looks[i],air:3,leg:1,pin:null,target:null,guide:false,grace:0,
+ return {...p,i,human,fpp:false,ride:-1,parking:false,helmet:0,down:0,rescue:0,partner:-1,look:g.looks[i],air:3,leg:1,pin:null,target:null,guide:false,grace:0,
    bag:0,scopes:[1],
    lens:weapons.map(()=>1),name:human?names[i]:'BOT · '+names[i],team:Math.floor(i/g.teamSize),place:0,killer:'',touch:g.touches[i]??g.touch,
    y:0,vy:0,yaw:i?atan(-p.x,-p.z):0,hp:100,armor:0,
@@ -217,8 +217,9 @@ class Match{
  camera(){
   const m=this.view,c=cos(m.yaw),s=sin(m.yaw),air=m.air===3,diving=m.air===2,chute=m.air===1;
   const p=m.pitch+m.kick-(air?.48:diving?.80:chute?.39:0),cs=cos(p),sn=sin(p);
-  const eye=m.y+(air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(1-m.zoom)*.42+sin(m.stride*2)*m.move*.028);
-  const back=m.ride>=0?7.1:air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=m.air||m.ride>=0?0:(1-m.zoom)*.73;
+  const first=!!m.fpp&&!m.air&&!m.down&&m.ride<0;
+  const eye=m.y+(air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(first?0:1-m.zoom)*.42+sin(m.stride*2)*m.move*.028);
+  const back=first?0:m.ride>=0?7.1:air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=first||m.air||m.ride>=0?0:(1-m.zoom)*.73;
   const dx=-s*cs*back+c*side,dz=-c*cs*back-s*side,dy=-sn*back;
   let t=1;
   if(!m.air){
@@ -228,7 +229,7 @@ class Match{
   }
   const dark=this.darkness;
   return {dark,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,(m.lens[m.wep]||1))-1)*m.zoom)),night:this.map.night,alt:m.y,
-    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,show:t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
+    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,first,show:!first&&t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
  }
  look(dx,dy){const m=this.me;if(!m.alive||m.ride>=0)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
  findTarget(cam=this.camera(),extra=0){

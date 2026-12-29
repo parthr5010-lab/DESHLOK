@@ -4,7 +4,7 @@ const {Mesh,tone,mix,rng,PI,TAU,sin,cos,len,dist,clamp}=D;
 const plaster=[0xd7c39e,0x789a97,0xc18a68], metal=[0x396877,0x9c533a,0x60694c];
 function sceneKey(map,cam){
  const area=cam.y>165?'air':(cam.y>42?'mid':'near')+':'+Math.round(cam.x/96)+':'+Math.round(cam.z/96);
- return [map.geo?.id||map.id,map.km,Number(map.night),area].join('/');
+ return [map.geo?.id||map.id,map.km,Number(map.night),!!cam.lean,!!cam.fine,area].join('/');
 }
 function landscape(map,cam={x:0,y:12,z:0},gpu=false){
  if(map.geo)return D.indiaMesh(map,cam,gpu);

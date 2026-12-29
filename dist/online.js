@@ -65,7 +65,7 @@ class Online{
    this.launchRequested=false;
    const active=!!m;
    this.packet={op,active,code:this.code,arena:this.loaded||(this.opts.resuming?undefined:o.arena),seq:++this.seq,ack:this.ack,
-    ...(active?{actions:this.actions.splice(0,6),keys:{...this.keys,yaw:m.yaw,pitch:m.pitch}}:
+    ...(active?{actions:this.actions.splice(0,6),keys:{...this.keys,fpp:m.fpp,yaw:m.yaw,pitch:m.pitch}}:
     {appearance:o.appearance,touch:o.touch,team:o.teamSize,lighting:o.lighting})};
   }
   let delay=880;

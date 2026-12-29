@@ -153,6 +153,48 @@ function person(m,a,game,cam){
  }
  m.tint=0;
 }
+// Place the local forearms and equipment in the camera basis. Simulation and
+// action hit tests still use the authoritative eye, even when looking up or down.
+function hands(m,a,c,now){
+ if(!c.first||a.zoom>.63)return;
+ const outfit=D.Wardrobe.colors(a.look||D.Wardrobe.defaults),hand=outfit.glove;
+ const bob=sin(a.stride)*a.move*.011,breath=sin(now*2)*.003;
+ const lift=breath+bob-a.zoom*.24-((a.reloading||a.healing) ? .1 : 0);
+ const pt=(x,y,z)=>[c.x+c.rx*x+c.ux*(y+lift)+c.fx*z,c.y+c.uy*(y+lift)+c.fy*z,c.z+c.rz*x+c.uz*(y+lift)+c.fz*z];
+ m.set();m.mat=15;
+ const fist=(k,x,y,z)=>{
+  m.sleeve(pt(k*.26,-.32,.13),pt(x+k*.037,y-.065,z-.082),.075,.046,outfit.coat,9);
+  m.sleeve(pt(x+k*.037,y-.065,z-.082),pt(x,y,z),.046,.058,hand,10);
+  for(let i=0;i<4;i++){
+   const u=x+(i-1.5)*.023;
+   m.sleeve(pt(u,y+.034,z-.008),pt(u,y+.019,z+.041),.014,.012,tone(hand,1.16),7);
+   m.sleeve(pt(u,y+.019,z+.041),pt(u,y-.015,z+.039),.012,.011,hand,7);
+  }
+  m.sleeve(pt(x-k*.038,y-.032,z),pt(x-k*.055,y+.01,z+.024),.022,.016,hand,7);
+ };
+ if(a.wep<0){
+  const jab=Math.sin(PI*clamp(a.fire/.43,0,1));
+  fist(-1,-.187,-.139,.345);
+  fist(1,.188-.12*jab,-.143+.1*jab,.33+.32*jab);
+ }else{
+  const w=D.weapons[a.wep],base=w.base??a.wep,metal=0x212b31;
+  const recoil=clamp(a.fire/w.delay,0,1)**4;
+  const rail=(z,h=0,side=0)=>pt(.184-.148*z+side,-.127+.071*z+h+recoil*.018,z-.038*recoil);
+  const end=[.87,.71,.95,.78,.89,1.02][base];
+  fist(1,.157,-.205,.304);fist(-1,.047,-.138,.54);
+  m.mat=3;
+  m.beam(rail(.19),rail(.61),.076,metal,.11);
+  m.sleeve(rail(.56),rail(end),.026,.019,0x18212a,10);
+  m.beam(rail(.29,.051),rail(.56,.051),.059,lootColor['gun'+a.wep],.018);
+  for(let i=0;i<7;i++)m.beam(rail(.34+i*.031,.065),rail(.353+i*.031,.065),.055,0x2f393d,.013);
+  if(a.lens[a.wep]>1||base===2||base===5){
+   m.sleeve(rail(.27,.099),rail(.5,.099),.048,.039,0x14191e,12);
+   m.sleeve(rail(.265,.099),rail(.26,.099),.036,.036,0x406273,12);
+  }
+  if(recoil>.55){m.mat=5;m.sleeve(rail(end),rail(end+.13),.051,.002,0xffcf62,7)}
+ }
+ m.mat=0;
+}
 function actors(mesh,g,c,now){
  const m=mesh.reset(),me=g.view;
  if(me.air===3){aircraft(m,g);return m}
@@ -249,6 +291,7 @@ function actors(mesh,g,c,now){
     if(i%3===0){const h=.66+sin(i+now)*.14;m.quad([x,h,z],[x,h+.05,z],[xx,h+.05,zz],[xx,h,zz],0x60d1ff)}
    }
  }
+ if(me===g.me&&me.alive)hands(m,me,c,now);
  return m;
 }
 Object.assign(D,{actors,lootColor});

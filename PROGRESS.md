@@ -46,10 +46,20 @@ Chrome preview on Kankaria verified a marked jump, boarding, acceleration to 33 
 
 On live v13 a player could board a car but the second client did not see the expected movement. The room clock advanced past the entire valid input interval when a request arrived more than three seconds late. The server now simulates the first three seconds of the gap and expires controls after 475 ms. A 4.3-second SQL regression case checks both movement and automatic braking. This preserves a short input during a stall. Network latency remains an open issue.
 
+The v14 production retest passed with two scripted HTTPS clients in Kankaria. The peer observed the same occupied car changing position and using fuel. The driver exited and the peer saw the empty seat. Requests in that run still took roughly 3–5 seconds.
+
+## Camera and rendering controls
+
+Version 15 adds first-person and third-person views on foot. The menu and N key switch perspective. Camera selection reaches the HTTPS simulation and direct host for aiming. Hands match the saved clothing and lower while using an optic. Aircraft, parachutes, knockdowns and vehicles retain external cameras. Enter now jumps even with the map button focused.
+
+The pause menu saves the graphics preset, 30 or 60 FPS limit and camera to the existing local profile. Auto scales the internal image with recent frame times. Low trims secondary detail, reflections and bloom. Custom separates scale, adaptation and reflections. Day and night, controls and hit testing use the same underlying simulation at each setting.
+
+Node checks cover the presets, adaptive bounds, camera transitions, fists, all twelve weapons, zoom and restoring a snapshot. Chrome preview at Kankaria verified selecting 30 FPS, first person, custom 50% resolution and reflections off, then landing unarmed, picking up the Ranger, and returning to third person. This preview still showed 12–13 FPS. Neither limit is a guaranteed frame rate.
+
 ## Open work
 
 1. Improve facial motion and skinning, fabric and hair shading, pose blending, impact reactions and collision. Full skeletal deformation and photorealism are outstanding.
 2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. The new HTTPS path bypasses direct negotiation. Continuous dedicated servers, lag compensation, account authentication, stronger anti-cheat, cloud saves, friends, voice and free text chat remain open. Do not treat protocol tests as human matches.
 3. Extend verified geographic coverage. Reconstructed details include heights, façades, shops, signs and parked vehicles. Terrain is level in the play area. Outside terrain and regional satellite images provide context. Sectors load individually, without cross-border streaming.
-4. Improve steering around obstacles, suspension, cabin details and road navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, first-person view, gyro, expanded weather and directional audio.
-5. Improve squad lobby and profiles, cloud progression, ranked play and missions, remaining translations, control layout and quality settings. Verify on Samsung Galaxy A35 and PC with real players.
+4. Improve steering around obstacles, suspension, cabin details and road navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, gyro, expanded weather and directional audio.
+5. Improve squad lobby and profiles, cloud progression, ranked play and missions, remaining translations, control layout and profiling on slower GPUs. Verify on Samsung Galaxy A35 and PC with real players.

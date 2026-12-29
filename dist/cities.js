@@ -105,7 +105,7 @@ function tree(m,x,z,h,eco){
 }
 function landscape(map,cam,gpu){
  const g=map.geo,night=map.night,m=new Mesh(24000),high=cam.y>165,mid=cam.y>42;
- const cx=Math.round(cam.x/96)*96,cz=Math.round(cam.z/96)*96,L=mid?820:gpu?545:385;
+ const cx=Math.round(cam.x/96)*96,cz=Math.round(cam.z/96)*96,L=mid?820:cam.fine?660:gpu?545:385;
  const near=(x,z,k=0)=>high||Math.abs(x-cx)<L+k&&Math.abs(z-cz)<L+k;
  const [earth,water]=D.India.palettes[g.eco];
  m.terrain=true;m.mat=7;
@@ -121,7 +121,7 @@ function landscape(map,cam,gpu){
  for(const s of map.streets){
   if(!near(s.cx,s.cz,s.l*.5))continue;
   if(s.atal){atal(m,s,night,mid);continue}
-  const {w,l,bridge,name,cx:x,cz:z}=s,y=bridge?.02:0,detailed=!mid&&len(cx-x,cz-z)<152+l*.5;
+  const {w,l,bridge,name,cx:x,cz:z}=s,y=bridge?.02:0,detailed=!mid&&len(cx-x,cz-z)<(cam.lean?105:152)+l*.5;
   m.set(x,0,z,s.angle);m.mat=1;
   strip(m,0,0,w,l+Math.min(w*.44,2.6),y,/BRTS/i.test(name)?0x995043:w<4?0xa99b88:0x595757);
   if(w>=7&&detailed){
@@ -157,7 +157,7 @@ function landscape(map,cam,gpu){
   const range=len(cx-x,cz-z),close=!mid&&range<103;
   const paint=(g.eco==='coast'?[0xc69e76,0xe2d7c1,0xd9ae4d]:g.eco==='dry'?[0xefbc83,0xe1a372,0xc99868]:[0xbaa385,0xd1cbc0,0x94a6a7])[h.n%3];
   m.mat=0;
-  if(!mid&&range<165){
+  if(!mid&&range<(cam.lean?81:165)){
    for(const e of edges){
     const a=[e.x,.022,e.z],b=[e.x+e.dx,.022,e.z+e.dz],l=Math.min(y,18)*.45;
     m.quad(a,b,[b[0]-l,.021,b[2]-l*.6],[a[0]-l,.021,a[2]-l*.6],tone(earth,.63))
@@ -176,21 +176,21 @@ function landscape(map,cam,gpu){
     wall(0,.5-1.65/l,-.1,2.55,c);wall(.5+1.65/l,1,-.1,2.55,c);wall(0,1,2.55,y,c);
     m.mat=0;m.beam([x,2.65,z],[x+dx,2.65,z+dz],.19,0x9d5638,.65);
    }else wall(0,1,-.1,y,c);
-   if(close&&l>2.7){
+   if(close&&l>2.7&&(!cam.lean||range<76)){
     m.mat=0;m.beam([x,y,z],[x+dx,y,z+dz],.25,0xd1c5ae,.38);
     if(night&&h.n%3&&y>4){
      m.mat=5;m.beam([x+.31*dx,3.55,z+.31*dz],[x+.57*dx,3.55,z+.57*dz],.23,0xffbb61,.72);
     }
    }
   }
-  if(close&&style<.5){
+  if(close&&!cam.lean&&style<.5){
    m.mat=0;m.taper(x,y,z,.83,.8,1.14,0x262e34,10);m.taper(x,y+1.14,z,.8,.42,.13,0x39414a,10);
   }
  }
  if(!mid){
   for(const [x,z,h] of map.trees){
    const d=len(x-cx,z-cz);if(d>240)continue;
-   if(d>106){m.mat=0;m.taper(x,0,z,1.65,.38,h,0x607842,5)}else tree(m,x,z,h,g.eco);
+   if(d>(cam.lean?72:cam.fine?166:106)){m.mat=0;m.taper(x,0,z,1.65,.38,h,0x607842,5)}else tree(m,x,z,h,g.eco);
   }
   for(const o of map.lanterns){
    if(len(o.x-cx,o.z-cz)>157)continue;

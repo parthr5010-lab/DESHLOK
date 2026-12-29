@@ -19,6 +19,8 @@ Everyone lands with **fists**. Open nearby loot with G, use I for inventory and 
 
 **Cars** appear in cyan on the expanded map. Tap one during flight for a nearby drop. Approach on foot and choose **Drive** or **Ride along** (J). Use the stick or W/S and A/D for throttle, reverse and steering. Choose **Exit car** to brake and step out. A passenger can leave at low speed and takes the wheel if the driver exits. Monitor fuel and damage on the dashboard. Occupants must get out to use weapons or loot.
 
+Open **Pause** to choose your on-foot camera, graphics preset and frame rate limit. N switches between first person (FPP) and third person (TPP). Auto adjusts resolution to frame times. Custom lets you limit resolution, turn adaptation on or off and toggle wet-road reflections. The 30 and 60 FPS choices are limits. Actual performance depends on the device.
+
 **Bot training** is separate solo practice with 11 labelled opponents and three difficulty levels. It needs the selected map. Training results do not affect online records.
 
 There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. On a temporary disconnect or reload, the original tab tries to restore your seat. There is a 24-second grace period from the last server update. Leaving the match clears this checkpoint. If clipboard access fails, select the link displayed below the invitation button. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.

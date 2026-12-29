@@ -12,8 +12,8 @@
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=9">
-<link rel="stylesheet" href="india.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="india.css?v=10">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -95,7 +95,11 @@
  <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
  <div id="look"></div>
  <div id="hud">
-  <div class="counter"><div>Alive <strong id="left">0</strong></div><div>Kills <strong id="kills">0</strong></div><small id="fps"></small></div>
+  <div class="counter"><div>Alive <strong id="left">0</strong></div><div>Kills <strong id="kills">0</strong></div><small id="fps"></small><small id="ping" hidden></small></div>
+  <div id="comms" hidden>
+   <button id="callMenu" aria-label="Squad messages" class="icon"><svg><use href="#radioicon"/></svg></button>
+   <div id="calls" hidden><button>On my way</button><button>Need supplies</button><button>Enemy spotted</button><button>Regroup</button></div>
+  </div>
   <div id="practiceFlag" hidden></div><button id="revive" class="primary" hidden>Revive</button><div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
@@ -209,16 +213,17 @@
   <button id="exitroom" class="icon" aria-label="Close multiplayer"><svg><use href="#close"/></svg></button>
   <h2 id="roomtitle">Multiplayer</h2>
   <div id="roomhome">
+   <label id="linkMode" hidden><span>Connection</span><select id="transport"><option value="server">Game server</option><option value="direct">Direct · WebRTC</option></select></label>
    <p>2–16 players · One player per device</p>
    <button id="configroom" class="roomconfig"><span></span><svg><use href="#edit"/></svg></button>
    <button id="create" class="primary">Create room</button>
    <form id="joinform"><input id="code" type="text" inputmode="text" placeholder="Room code" maxlength="9" autocorrect="off" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="join" type="submit" class="secondary">Join</button></form>
-   <p class="tip">Share your room code with friends. The host must stay connected. Direct peer connections can reveal your IP address.</p>
+   <p class="tip" id="joinHelp">Share your room code with friends. The host must stay connected. Direct peer connections can reveal your IP address.</p>
   </div>
   <div id="waiting" hidden>
    <button id="copy" aria-label="Copy room code"><span></span><svg><use href="#copyicon"/></svg></button>
    <div id="roommap"></div><p id="needplayers"></p><div id="players"></div>
-   <button class="primary" id="launch" disabled>Start match</button>
+   <button class="secondary" id="invite" hidden>Copy invite link</button><button class="primary" id="launch" disabled>Start match</button>
    <button class="secondary" id="cancelroom">Leave room</button>
   </div>
   <p id="connection" role="status"></p>
@@ -227,7 +232,7 @@
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
   <p id="byline"></p>
-  <p>Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
+  <p id="connectionGuide">Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
   <p>Each map covers a 2 km square. Outside these sectors, geographical coverage is unavailable. Streets and building shapes are simplified. Shop signs, heights and vehicles may be fictional.</p>
   <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
   <p>Open the map and tap your landing spot. Jump from the plane and glide to the pin. Steer to take control. Your parachute opens automatically at 100 m.</p>
@@ -282,5 +287,5 @@
 <button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=9"></script><script src="locations.js?v=9"></script><script src="island.js?v=9"></script><script src="locale.js?v=9"></script><script src="india.js?v=9"></script><script src="match.js?v=9"></script><script src="render.js?v=9"></script><script src="scenery.js?v=9"></script><script src="cities.js?v=9"></script><script src="wardrobe.js?v=9"></script><script src="clothes.js?v=9"></script><script src="training.js?v=9"></script><script src="actors.js?v=9"></script><script src="overlay.js?v=9"></script><script src="vendor/peer.js?v=9"></script><script src="network.js?v=9"></script><script src="setup.js?v=9"></script><script src="inventory.js?v=9"></script><script src="game.js?v=9"></script>
+<script src="brand.js?v=10"></script><script src="locations.js?v=10"></script><script src="island.js?v=10"></script><script src="locale.js?v=10"></script><script src="india.js?v=10"></script><script src="match.js?v=10"></script><script src="render.js?v=10"></script><script src="scenery.js?v=10"></script><script src="cities.js?v=10"></script><script src="wardrobe.js?v=10"></script><script src="clothes.js?v=10"></script><script src="training.js?v=10"></script><script src="actors.js?v=10"></script><script src="overlay.js?v=10"></script><script src="vendor/peer.js?v=10"></script><script src="network.js?v=10"></script><script src="online.js?v=10"></script><script src="setup.js?v=10"></script><script src="inventory.js?v=10"></script><script src="game.js?v=10"></script>
 </body></html>

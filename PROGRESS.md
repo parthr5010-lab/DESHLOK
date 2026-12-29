@@ -16,14 +16,18 @@ Continues the private GitHub history at 4302299 and production version 7. The ex
 
 The original 78 map files are byte-identical to version 8. Added Ahmedabad · Kankaria Lake with an OSM shoreline, BRTS and the lakeside walkway, 488 road sections, 1,734 building footprints and new elevation and satellite data. Nagina Wadi garden props and paving are reconstructed. Select a district or search for a city, village or landmark. The 79 sectors cover parts of 36 states and union territories. The filter includes 34 Gujarat districts. The cache holds at most four sector data files and refreshes recently viewed entries.
 
+## Server-backed play
+
+HTTPS matchmaking and private rooms now use a Worker with D1 checkpoints, server-side simulation, a per-room revision check, anonymous session tokens, input bounds, duplicate input rejection and a 24-second reconnect window. The server advances in fixed steps when requests arrive. Added link invitations, measured request time and four preset squad messages. Optional direct rooms still use PeerJS. The next network milestone is testing real devices under load and reducing latency.
+
 ## Verification
 
-Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. The new renderer still needs physical phone measurements.
+Node 24 checks cover 12 legacy configurations, 79 geographic sectors with day and night, seven simulated rooms with 2–16 clients, three training difficulties, unarmed inventory, melee, revive, result handling and snapshots. Chrome preview exercised a female outfit, aircraft jump, gliding to Atal Bridge, zero gear, opening the crate and equipping its contents. Chrome also selected Ahmedabad district and Kankaria Lake, opened a private server room and copied the invitation. Local SQL tests cover concurrent joins, readiness, 1v1, 2v2 and 4v4 protocol seats, retries, equipment, victory and session expiry. Two automated client instances played a local match. All 79 packaged maps were fetched in the Worker test. Physical phone measurements are pending.
 
 ## Open work
 
 1. Improve facial motion and skinning, fabric and hair shading, pose blending, impact reactions and collision. Full skeletal deformation and photorealism are outstanding.
-2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. Peer hosting needs a reliable fallback on restrictive networks. Dedicated authority, lag compensation, reconnects, anti-cheat, account saves, friends, voice and chat remain open. Do not treat protocol tests as human matches.
+2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. The new HTTPS path bypasses direct negotiation. Continuous dedicated servers, lag compensation, account authentication, stronger anti-cheat, cloud saves, friends, voice and free text chat remain open. Do not treat protocol tests as human matches.
 3. Extend verified geographic coverage. Reconstructed details include heights, façades, shops, signs and parked vehicles. Terrain is level in the play area. Outside terrain and regional satellite images provide context. Sectors load individually, without cross-border streaming.
 4. Add vehicle driving and seats for humans and bots, advanced navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, first-person view, gyro, expanded weather and directional audio.
 5. Improve squad lobby and profiles, cloud progression, ranked play and missions, remaining translations, control layout and quality settings. Verify on Samsung Galaxy A35 and PC with real players.

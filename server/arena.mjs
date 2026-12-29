@@ -1,0 +1,195 @@
+// Stateless HTTPS match authority. D1 holds only active room state. The same
+// movement, inventory and damage code runs in local training and on the server.
+const Sim=globalThis.Drop;
+const knownActions=new Set(['exit','mark','shoot','aim','crouch','swap','jump','take','discard','heal','optic','reload','revive','plate','light','call']);
+const input=(n,max=1)=>Number.isFinite(n)?Sim.clamp(n,-max,max):0;
+const codePattern=/^[A-HJ-NP-Z2-9]{7}$/;
+const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');
+const sampleSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const snapshotFields=['actors','clock','skyTime','started','zone','zones','phase','until','closing','nextDrop','endTime','traces','floating','state','left','lighting','lightStart'];
+const dataHeaders={'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:dataHeaders});
+const reject=(message,status=400)=>json({error:message},status);
+const MAX_IDLE=24000;
+const mapCache=new Map();
+const bounded=(v,n)=>Number.isSafeInteger(v)&&v>=0&&v<n;
+async function identity(s){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+ return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+}
+function config(room){
+ const list=room.seats;
+ return {arena:room.arena,teamSize:room.team,map:room.map,lighting:room.lighting,quick:!!room.quick,
+  ready:list.filter(s=>s.ready).length,km:2,squad:room.team>1,guns:list.map(()=>0),
+  looks:list.map(s=>s.look),touches:list.map(s=>s.touch)};
+}
+function seat(identity,p,now){
+ return {identity,look:Sim.Wardrobe.clean(p.appearance),touch:!!p.touch,at:now,ready:false,
+  controls:{},actions:0,lastInput:0,lastCall:0,seen:0,pending:[],left:false};
+}
+async function build(room,readMap){
+ let map=mapCache.get(room.arena);
+ if(!map){
+  const geo=await readMap(room.arena);
+  if(!geo||geo.id!==room.arena)throw Error('Map unavailable');
+  map=new Sim.Island(geo.eco==='dry'?2:0,false,2,false,geo);
+  // Cache only static geometry. Never share a pickup, clock or actor across matches.
+  if(mapCache.size>=2)mapCache.delete(mapCache.keys().next().value);
+  mapCache.set(room.arena,map);
+ }
+ const game=new Sim.Match(room.seed,false,{...config(room),geometry:map.geo,template:map});
+ if(room.world){
+  const w=room.world;
+  for(const k of snapshotFields)if(k in w)game[k]=w[k];
+  game.me=game.actors[0];game.r=Sim.rng(w.random);game.syncLight();
+  for(const [i,o] of w.items)game.map.pickups[i]=o;
+ }
+ return game;
+}
+function saveWorld(room,g){
+ const w={random:g.r.state(),items:[]};
+ for(const k of snapshotFields)w[k]=g[k];
+ for(const [i,o]of g.map.pickups.entries())if(o.extra||o.changed||!o.live)w.items.push([i,o]);
+ room.world=w;
+ for(const e of g.events)for(const [i,s] of room.seats.entries()){
+  if(!s.left&&(e.to===-1||e.to===i)){
+   s.pending.push([++s.seen,e]);
+   if(s.pending.length>28)s.pending.shift();
+  }
+ }
+}
+function play(room,g,id,p,now){
+ const player=room.seats[id];
+ const elapsed=Math.max(0,Math.min(3000,now-room.tick));
+ let steps=Math.floor(elapsed*30/1000);
+ if(now-room.tick>3000)room.tick=now-elapsed;
+ const controls=room.seats.map(s=>s.controls);
+ for(const [i,s] of room.seats.entries()){
+  if(now-s.at>MAX_IDLE||i===id&&p.op==='leave')s.left=true;
+  const a=g.actors[i];
+  if(s.left&&a.alive){a.air=0;g.hurt(a,10000,null,true)}
+ }
+ for(let j=0;j<steps&&g.state!=='over';j++){
+  room.tick+=1000/30;
+  for(let n=0;n<controls.length;n++)if(room.tick-room.seats[n].lastInput>475)controls[n]={};
+  g.step(1/30,controls[0],controls);
+ }
+ if(g.state==='over'||player.left||!g.actors[id].alive)return;
+ if(!bounded(p.seq,Number.MAX_SAFE_INTEGER)||p.seq<=player.actions)return;
+ player.actions=p.seq;
+ const m=g.actors[id],c=p.keys||{};
+ player.controls={x:input(c.x),z:input(c.z),sprint:c.sprint===true,fire:c.fire===true};
+ player.lastInput=now;
+ if(Number.isFinite(c.yaw))m.yaw=Sim.angle(input(c.yaw,Math.PI));
+ if(Number.isFinite(c.pitch))m.pitch=Sim.clamp(c.pitch,-.93,.77);
+ if(!Array.isArray(p.actions))return;
+ // Clients never supply their coordinates, loot quantities, HP, team or a clock.
+ for(const cmd of p.actions.slice(0,6)){
+  if(!Array.isArray(cmd)||!knownActions.has(cmd[0]))continue;
+  const [name,k]=cmd;
+  if(name==='light'){if(id===0&&['auto','day','night'].includes(k))g.setLighting(k);continue}
+  if(name==='call'){
+   if(!bounded(k,4)||now-player.lastCall<1200)continue;
+   player.lastCall=now;
+   for(const peer of g.actors)if(peer.team===m.team&&peer.alive)
+    g.event('notice',{text:m.name,detail:['On my way','Need supplies','Enemy spotted','Regroup'][k]},peer.i);
+   continue;
+  }
+  if(name==='mark'&&(!Array.isArray(k)||k.length!==2||!k.every(v=>Number.isFinite(v)&&Math.abs(v)<=1000)))continue;
+  g.with(id,()=>Sim.act(g,name,k));
+ }
+}
+function roomView(r,id,game){
+ const seat=r.seats[id],o=config(r),answer={code:r.code,id,opts:o,active:!!game};
+ if(game){
+
+  answer.seq=seat.actions;answer.ack=seat.seen;answer.seed=r.seed;
+  answer.frame=Sim.snapshot(game,id,seat.pending.map(e=>e[1]));
+ }
+ return answer;
+}
+async function handleRoom(db,p,token,readMap,clock){
+ if(!['create','join','find','sync','launch','leave'].includes(p.op))return reject('Unknown request.');
+ const opening=p.op==='create'||p.op==='find';
+ if(opening&&(!Sim.India.tile(p.arena)||![1,2,4].includes(p.team)))return reject('Choose a map and team size.');
+ if(!opening&&(typeof p.code!=='string'||!codePattern.test(p.code)))return reject('Invalid room code.');
+ const who=await identity(token),query=(sql,...v)=>db.prepare(sql).bind(...v);
+ const queue=p.op==='find'?p.arena+'#'+p.team:null;
+ if(opening){
+  await query('DELETE FROM match_rooms WHERE code IN (SELECT code FROM match_rooms WHERE expires<=? ORDER BY expires LIMIT 64)',clock()).run();
+ }
+ for(let retry=0;retry<6;retry++){
+  const now=clock();
+  const row=queue?await query('SELECT * FROM match_rooms WHERE queue_key=?',queue).first():
+    opening?null:await query('SELECT * FROM match_rooms WHERE code=?',p.code).first();
+  if(!row||row.expires<=now){
+   if(!opening)return reject('Room not found. Check the code with the host.',404);
+   const code=makeCode();
+   const r={code,quick:!!queue,arena:p.arena,team:p.team,map:Sim.India.tile(p.arena).eco==='dry'?2:0,
+    lighting:Sim.lightMode(p.lighting),seed:sampleSeed(),seats:[seat(who,p,now)]};
+   const insert=await query('INSERT OR IGNORE INTO match_rooms(code,queue_key,body,expires) SELECT ?,?,?,? WHERE (SELECT count(*) FROM match_rooms)<512' ,code,queue,JSON.stringify(r),now+45000).run();
+   if(insert.meta.changes)return json(roomView(r,0,null));
+   if(!queue)return reject('Room capacity reached. Retry shortly.',429);
+   if(row&&row.expires<=now)await query('DELETE FROM match_rooms WHERE code=? AND revision=? AND expires<=?',row.code,row.revision,now).run();
+   continue;
+  }
+  const r=JSON.parse(row.body),cap=r.quick?2*r.team:16;
+  if(!r.world){
+   // Preserve a single waiting queue for the same sector. Once a full queue has
+   // been sealed a later group may already be waiting under the original key.
+   if(r.quick&&!row.queue_key&&r.seats.some(s=>now-s.at>MAX_IDLE||p.op==='leave'&&s.identity===who)){
+    await query('DELETE FROM match_rooms WHERE code=? AND revision=?',row.code,row.revision).run();
+    return reject('Team incomplete. Find another match.',409);
+   }
+   r.seats=r.seats.filter(s=>now-s.at<=MAX_IDLE);
+  }
+  let id=r.seats.findIndex(s=>s.identity===who);
+  if(id<0){
+   if(p.op!=='join'&&p.op!=='find')return reject('Your seat expired.',403);
+   if(r.world||r.seats.length>=cap||p.op==='join'&&r.quick)return reject('This room is full or in a match.',409);
+   id=r.seats.length;r.seats.push(seat(who,p,now));
+  }
+  const me=r.seats[id];
+  if(me.left)return reject('Your seat expired.',403);
+  if(r.world&&now-me.at>MAX_IDLE)return reject('Your seat expired.',403);
+  if(p.op==='launch'&&id!==0)return reject('Only the host can start.',403);
+  if(p.op==='sync'&&p.arena===r.arena)me.ready=true;
+  const count=r.seats.length;
+  const start=!r.world&&count>=r.team*2&&count%r.team===0&&r.seats.every(s=>s.ready)&&(r.quick||p.op==='launch');
+  if(!r.world&&p.op==='launch'&&!start)return reject('Wait for complete teams.',409);
+  if(!r.world&&p.op==='leave'){
+   r.seats.splice(id,1);
+   if(!r.seats.length){
+    if((await query('DELETE FROM match_rooms WHERE code=? AND revision=?',row.code,row.revision).run()).meta.changes)return json({left:true});
+    continue;
+   }
+  }
+  let game;
+  if(start){r.tick=now;r.seats.forEach(s=>{s.at=now})}
+  if(start||r.world){
+   game=await build(r,readMap);
+   play(r,game,id,p,now);saveWorld(r,game);
+  }
+  me.at=now;
+  if(bounded(p.ack,me.seen+1))me.pending=me.pending.filter(e=>e[0]>p.ack);
+  const free=r.quick&&!r.world&&r.seats.length<cap?r.arena+'#'+r.team:null;
+  const expiry=now+(game?.state==='over'?25000:45000);
+  // Optimistic revision check prevents simultaneous joins or moves from overwriting each other.
+  const result=await query('UPDATE match_rooms SET body=?,queue_key=?,revision=revision+1,expires=? WHERE code=? AND revision=?',JSON.stringify(r),free,expiry,row.code,row.revision).run();
+  if(result.meta.changes)return json(p.op==='leave'?{left:true}:roomView(r,id,game));
+ }
+ return reject('Retrying room sync.',503);
+}
+export async function arena(request,db,readMap,clock=Date.now){
+ if(request.method!=='POST')return reject('POST required.',405);
+ const origin=request.headers.get('origin');
+ if(origin&&origin!==new URL(request.url).origin||request.headers.get('sec-fetch-site')==='cross-site')return reject('Same origin required.',403);
+ const token=request.headers.get('x-deshlok-seat')||'';
+ if(!/^[a-f0-9]{32}$/.test(token)||!request.headers.get('content-type')?.startsWith('application/json'))return reject('Invalid session.',401);
+ if(Number(request.headers.get('content-length'))>3072)return reject('Request too large.',413);
+ const raw=await request.text();
+ if(raw.length>3072)return reject('Request too large.',413);
+ let p;try{p=JSON.parse(raw)}catch{return reject('Invalid payload.')}
+ if(!p||typeof p!=='object'||Array.isArray(p))return reject('Invalid payload.');
+ return handleRoom(db,p,token,readMap,clock);
+}

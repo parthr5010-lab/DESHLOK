@@ -141,3 +141,13 @@
 .areaFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
 #atlas .areaFilters select{padding-inline:5px;text-overflow:ellipsis}
 @container (max-width:1000px){.areaFilters{grid-template-columns:1fr;gap:4px}#atlas .areaFilters select{height:30px}.catalogue{gap:4px}}
+#linkMode{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#bcd3da}
+#transport{padding:9px 10px;color:#ffe2a2;background:#0c2635;border:1px solid #69808e;border-radius:5px;font:600 15px Space,sans-serif;touch-action:manipulation}
+#room #invite{margin-bottom:8px;height:clamp(32px,6cqh,47px);font-size:clamp(15px,2cqw,21px)}
+#ping{color:#a1e2bc;font:600 clamp(11px,1.1cqw,14px) Space,sans-serif;align-self:center;white-space:nowrap;letter-spacing:0;text-transform:none}
+#comms{position:absolute;top:calc(var(--py) + var(--map) + 38px);right:var(--px);display:flex;flex-direction:row-reverse;align-items:start;z-index:4;gap:7px}
+#comms button{background:#09202deb;color:#ffd489;border:1px solid #8baab94f;min-height:36px;padding:5px 9px;border-radius:5px}
+#calls{display:grid;grid-template-columns:1fr 1fr;gap:3px;font:600 14px Space,sans-serif}
+#calls button{white-space:nowrap;min-width:95px;color:white}
+#hud:has(#inventory:not([hidden])) #comms,#hud:has(#map.big) #comms{visibility:hidden}
+@container(max-height:480px){#room h2{margin-bottom:7px}#room #players{max-height:20cqh}#room .tip{font-size:12px}#comms{top:calc(var(--py) + var(--map) + 32px);right:var(--px)}#calls button{font-size:12px}}

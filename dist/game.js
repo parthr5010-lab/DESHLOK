@@ -3,6 +3,14 @@
 const $=id=>document.getElementById(id),all=q=>document.querySelectorAll(q),on=(id,fn)=>$(id).addEventListener('click',fn);
 const O=D.overlay;
 const stage=$('stage'),{t}=D.locale;
+const hosted=!!document.querySelector('meta[name="match-service"]');
+const directTip=$('joinHelp').textContent;
+function connectionLabels(){
+ $('linkMode').hidden=!hosted;
+ $('joinHelp').textContent=t(hosted&&$('transport').value==='server'?'Send your code or invite link. Rejoin with the same browser tab after a temporary disconnect.':directTip);
+ if(hosted)$('connectionGuide').textContent=t('Find match uses the game server. Private rooms can also use a direct connection. Online matches have no bots.');
+}
+$('transport').onchange=connectionLabels;
 let sideways=false,inv,room=null,languageFrom='home';
 let match,renderer,world,mesh,mode='home',previous='home',w,h,mobile,stamp=0,acc=0,loopID=0,backup=0;
 const prefs={km:2,voice:true,wins:0,best:0,sound:true,map:0,squad:false,gun:0};
@@ -226,7 +234,7 @@ function pauseLabels(){
  $('break').dataset.light=match.map.night?'night':'day';
  $('pausedtitle').textContent=t(room?'Match menu':'Paused');
  $('onlinewarn').hidden=!room;
- $('break').querySelector('.leave').textContent=t(room?.owner?'End room for all':'Leave match');
+ $('break').querySelector('.leave').textContent=t(room?.owner&&!room.remote?'End room for all':'Leave match');
 }
 // Changing the clock never replaces the match, the inventory or a marked point.
 for(const button of all('#liveLights button'))button.onclick=()=>{
@@ -236,7 +244,7 @@ for(const button of all('#liveLights button'))button.onclick=()=>{
   match.setLighting(next);
   prefs.lighting=next;save();setup.labels();
   pauseLabels();draw(0);
-  if(room)room.transmit(match,[]);
+  if(room?.remote)room.action('light',next);else if(room)room.transmit(match,[]);
  }
 };
 function language(){
@@ -247,7 +255,7 @@ for(const b of all('.language'))b.onclick=language;
 on('closeLang',()=>show(languageFrom));
 for(const b of all('#langopts button'))b.onclick=()=>{
  D.locale.set(b.dataset.lang);
- stats();syncFull();setup.labels();pauseLabels();
+ stats();syncFull();setup.labels();connectionLabels();pauseLabels();
  if(match)O.localize();
  show(languageFrom);
  if(match)draw(0);
@@ -255,6 +263,8 @@ for(const b of all('#langopts button'))b.onclick=()=>{
 function start(opts,me,seed,practice=false){
  if(!opts.arena||!practice&&(!room||!room.started))return;
  opts={...opts,training:practice===true};
+ $('ping').hidden=!room?.remote;$('ping').textContent='';
+ $('comms').hidden=!room?.remote||opts.teamSize<2;$('calls').hidden=true;
  $('practiceFlag').hidden=!practice;
  $('practiceFlag').textContent=practice?t('Bot training')+' · '+t(['Easy','Medium','Hard'][opts.difficulty]):'';
  enable();
@@ -304,7 +314,16 @@ function cancel(){
  room?.close();room=null;$('roomhome').hidden=false;$('waiting').hidden=true;$('connection').textContent='';
 }
 function home(){cancel();match=null;show('home');stats()}
-function multi(){cancel();match=null;show('room')}
+function multi(){cancel();match=null;show('room');connectionLabels()}
+$('callMenu').onclick=()=>{$('calls').hidden=!$('calls').hidden};
+all('#calls button').forEach((b,i)=>b.onclick=()=>{if(room?.remote&&mode==='play')room.action('call',i);$('calls').hidden=true});
+on('invite',async()=>{
+ if(!room||!room.code||room.quick)return;
+ const url=new URL(location.pathname,location.origin);
+ url.hash=(room.remote?'room=':'direct=')+room.code;
+ try{await navigator.clipboard.writeText(url.href);flash('Invite link copied')}
+ catch{flash('Copy the room code instead.')}
+});
 async function enter(owner,quick=false){
  const number=++connectionNumber;
  const code=$('code').value.replace(/[ -]/g,'').trim().toUpperCase();
@@ -323,11 +342,17 @@ async function enter(owner,quick=false){
   }
  }
  if(number!==connectionNumber)return;
- const r=new D.Room(owner,{...prefs,touch:mobile,code,quick},{
+ const useServer=hosted&&(quick||$('transport').value==='server');
+ const RoomType=useServer?D.Online:D.Room;
+ $('invite').hidden=true;
+ const r=new RoomType(owner,{...prefs,touch:mobile,code,quick},{
    status:msg=>{if(room===r)$('connection').textContent=t(msg)},
    lost:msg=>{if(room!==r)return;multi();$('connection').textContent=t(msg)},
    roster:(opts,id)=>{
     if(room!==r)return;
+    $('launch').hidden=!r.owner||r.quick;$('copy').hidden=!r.owner||r.quick||!r.code;
+    $('copy').firstElementChild.textContent=r.code;
+    $('invite').hidden=!r.owner||r.quick||!r.code;
     const count=opts.guns.length,needed=Math.max(opts.teamSize*2,Math.ceil(count/opts.teamSize)*opts.teamSize);
     $('launch').disabled=opts.ready!==count||count!==needed;
     $('roommap').textContent=D.mapTitle(opts);
@@ -346,7 +371,7 @@ async function enter(owner,quick=false){
    },
    begin:(opts,id,seed)=>{if(room===r)start(opts,id,seed)}
  });
- room=r;$('copy').firstElementChild.textContent=r.code;if(owner)r.roster();
+ room=r;$('copy').firstElementChild.textContent=r.code;$('copy').hidden=!owner||quick||!r.code;if(owner&&!r.remote)r.roster();
  try{r.start()}catch{r.fail('Unable to open a room in this browser.')}
 }
 for(const [i,id]of ['level','team'].entries())on(id,()=>configure(i));
@@ -392,6 +417,13 @@ on('copy',async()=>{
  }
 });
 function quickMatch(){multi();enter(true,true)}
+const invitation=/^#(direct|room)=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash);
+if(invitation){
+ $('intro').hidden=true;
+ $('code').value=invitation[2];$('transport').value=invitation[1]==='direct'?'direct':'server';
+ multi();
+}
+connectionLabels();
 on('play',quickMatch);on('again',()=>onlineResult?multi():trainingPanel());on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
 on('pause',pause);on('lightkey',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
 on('map',e=>{
@@ -416,7 +448,7 @@ function action(cmd,k){
  if(['shoot','aim','jump','crouch'].includes(cmd))inv.close();
  if(cmd==='land'){cmd='exit';$('map').classList.remove('big')}
  if(match.me.air&&cmd==='jump')cmd='exit';
- if(room&&!room.owner)room.action(cmd,k);
+ if(room&&(room.remote||!room.owner))room.action(cmd,k);
  else D.act(match,cmd,k);
 }
 for(const [el,fn] of Object.entries({land:'land',jump:'jump',heal:'heal',reloadgun:'reload',crouch:'crouch',scopebtn:'aim',bandbtn:'heal',boostbtn:'heal'}))
@@ -522,7 +554,11 @@ function frame(){
  const input={x:jx+key('KeyD')-key('KeyA'),z:jz+key('KeyW')-key('KeyS'),turn:key('ArrowRight')-key('ArrowLeft'),
   tilt:key('ArrowUp')-key('ArrowDown'),fire:keys.has('KeyF')||[...pointers.values()].some(p=>p.fire),
   sprint:sprint||keys.has('ShiftLeft')||keys.has('ShiftRight')};
- const guest=room&&!room.owner;
+ const guest=room&&(room.remote||!room.owner);
+ if(room?.remote){
+  const label=room.reconnecting?t('Reconnecting…'):(room.ping||0)+' ms';
+  if($('ping').textContent!==label)$('ping').textContent=label;
+ }
  acc+=dt;
  while(acc>=1/60){
   if(guest){
@@ -542,5 +578,5 @@ function frame(){
  if(match.state==='over')finish();
 }
 function loop(){if(!running())return;frame();if(running())loopID=requestAnimationFrame(loop)}
-addEventListener('pagehide',()=>room?.close());
+addEventListener('pagehide',()=>room?.close(!room.remote));
 })(globalThis.Drop);

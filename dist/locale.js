@@ -2,6 +2,16 @@
 (function(D){
 'use strict';
 const dictionary=new Map([
+ ["Game server",["ગેમ સર્વર","गेम सर्वर"]],["Connection",["જોડાણ","कनेक्शन"]],
+ ["Copy invite link",["આમંત્રણ લિંક કૉપી કરો","निमंत्रण लिंक कॉपी करें"]],
+ ["Invite link copied",["લિંક કૉપી થઈ","लिंक कॉपी हुई"]],["Reconnecting…",["ફરી જોડાઈ રહ્યા છીએ…","फिर से जुड़ रहे हैं…"]],
+ ["Squad messages",["ટીમના સંદેશ","टीम संदेश"]],["On my way",["હું આવું છું","आ रहा हूँ"]],
+ ["Regroup",["ભેગા થાઓ","साथ आओ"]],["Need supplies",["સામાન જોઈએ છે","सामान चाहिए"]],
+ ["Enemy spotted",["દુશ્મન દેખાયો","दुश्मन दिखा"]],
+ ["Your seat expired.",["રૂમની બેઠકની સમયમર્યાદા પૂરી થઈ.","सीट की समय सीमा समाप्त हुई।"]],
+ ["Wait for complete teams.",["ટીમ પૂરી થાય ત્યાં સુધી રાહ જુઓ.","टीम पूरी होने तक रुकें।"]],
+ ["Find match uses the game server. Private rooms can also use a direct connection. Online matches have no bots.",["મૅચ સર્વર પર ચાલે છે. ખાનગી રૂમમાં સીધું પણ જોડાઈ શકાય છે. ઑનલાઇન બૉટ નથી.","मैच सर्वर पर चलता है। निजी रूम में सीधे भी जुड़ सकते हैं। ऑनलाइन बॉट नहीं हैं।"]],
+ ["Send your code or invite link. Rejoin with the same browser tab after a temporary disconnect.",["કોડ કે આમંત્રણ લિંક મોકલો. જોડાણ તૂટે તો એ જ ટૅબથી ફરી જોડાઓ.","कोड या लिंक भेजें। कनेक्शन टूटे तो उसी टैब से फिर जुड़ें।"]],
  ["District",["જિલ્લો","ज़िला"]],["All districts",["બધા જિલ્લા","सभी ज़िले"]],
  ["Clothes",["કપડાં","कपड़े"]],["Save outfit",["સાચવો","सहेजें"]],["Character",["પાત્ર","पात्र"]],
  ["Bot training",["બૉટ તાલીમ","बॉट प्रशिक्षण"]],["Start training",["તાલીમ શરૂ કરો","प्रशिक्षण शुरू करें"]],

@@ -4,7 +4,11 @@
 const PI=Math.PI,TAU=2*PI, sin=Math.sin,cos=Math.cos, atan=Math.atan2;
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x)),len=Math.hypot;
 const angle=v=>Math.atan2(sin(v),cos(v));
-function rng(seed) {return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+function rng(seed) {
+ const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ next.state=()=>seed>>>0;
+ return next;
+}
 const dist=(a,b)=>len(a.x-b.x,a.z-b.z);
 function boxRange(o,x,z){return len(Math.max(Math.abs(x-o.x)-o.w/2,0),Math.max(Math.abs(z-o.z)-o.d/2,0))}
 const blendRGB=(a,b,t)=>t<=0?a:t>=1?b:(((a>>16)*(1-t)+(b>>16)*t)<<16)|((((a>>8)&255)*(1-t)+((b>>8)&255)*t)<<8)|((a&255)*(1-t)+(b&255)*t);

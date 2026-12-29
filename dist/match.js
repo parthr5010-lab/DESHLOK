@@ -81,13 +81,15 @@ const lightMode=(mode,night)=>{
  return 'auto';
 };
 class Match{
- constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting,arena,teamSize,geometry,training=false,difficulty=1,looks=[]}={}){
+ constructor(seed=555,touch=false,{map=0,squad=false,guns=[0],touches=[],me=0,km=2,night=false,lighting,arena,teamSize,geometry,training=false,difficulty=1,looks=[],template=null}={}){
   this.lighting=lightMode(lighting,night);this.lightStart=0;
   const geo=geometry||D.India?.loaded.get(arena);
   if(arena&&(!geo||geo.id!==arena))throw Error('Missing sector data');
   this.teamSize=teamSize|| (squad?4:1);
   if(arena&&(![1,2,4].includes(this.teamSize)||guns.length<2*this.teamSize||guns.length>16||guns.length%this.teamSize||me>=guns.length))throw Error('Incomplete human teams');
-  this.map=new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
+  this.map=template&&template.geo===geo?
+   Object.assign(Object.create(Island.prototype),template,{spawn:template.spawn.slice(),pickups:template.pickups.map(p=>({...p})),night:this.lighting==='night'}):
+   new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
   this.training=training===true;
   this.difficulty=[0,1,2].includes(difficulty)?difficulty:1;
   this.looks=guns.map((_,i)=>D.Wardrobe?.clean(looks?.[i]||D.Wardrobe.uniform(i)));

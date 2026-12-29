@@ -8,18 +8,20 @@ Made in India. Built for the World.
 
 ## Play
 
-Serve the contents of `dist/` together over HTTPS or localhost. The map loader fetches JSON on demand, so opening a file directly will not work. No build step is required. The Android package identifier in the brand configuration is a proposal. This repository publishes a landscape browser game.
+Play on the existing public site. A local server build uses Node 24, `npm run build` and `npm run dev`. Opening a single HTML file cannot load sector data. For the legacy direct-only variant, serve the original client files over HTTPS without the generated server directory. The Android package identifier in the brand configuration is a proposal. This repository publishes a landscape browser game.
 
 1. Choose a sector, team size and lighting. Choose **Clothes** to rotate and customize your character. Save the outfit to carry it into matches.
-2. **Find match** uses a shared queue for the same location and team size. The first player hosts. It starts with two complete opposing teams of one, two or four people.
-3. For **Private room**, the host shares a seven-character code and keeps the game open. Others join with that code. A room accepts at most 16 players. Seats fill in join order. Wait until every device has loaded the map and both sides have complete teams.
+2. **Find match** uses a shared queue for the same location and team size. Server matchmaking starts when two complete teams of one, two or four people have downloaded the sector.
+3. For **Private room**, the host shares a seven-character code or a link. Joining an invitation still requires a tap on Join. Choose the same connection type on both devices. Others join with that code. A room accepts at most 16 players. Seats fill in join order. Wait until every device has loaded the map and both sides have complete teams.
 4. Mark your landing on the minimap, jump, steer, collect supplies and stay inside the ring. Day, rainy night and automatic time use the same clock for all players.
 
 Everyone lands with **fists**. Open nearby loot with G, use I for inventory and press T near a knocked teammate for a four-second rescue. The armory is a reference catalogue. Find weapons in play.
 
 **Bot training** is separate solo practice with 11 labelled opponents and three difficulty levels. It needs the selected map. Training results do not affect online records.
 
-There are no bots in online matchmaking. Direct WebRTC connections use PeerJS signalling and STUN. Other participants may learn your network address. Restrictive networks may fail without TURN. The host simulates movement, shots, zone changes and loot and sends snapshots. Leaving removes the player. Closing the host ends the room. This peer-hosted version is not a trusted competitive server. No hosted voice relay or 100-player service is included.
+There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. Up to 24 seconds of temporary disconnection are tolerated in the same tab. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.
+
+**Direct · WebRTC** is optional for private games. Direct WebRTC connections use PeerJS signalling and STUN. Other participants may learn your network address. Restrictive networks may fail without TURN. The host simulates movement, shots, zone changes and loot and sends snapshots. Leaving removes the player. Closing the host ends the room. This peer-hosted version is not a trusted competitive server. No hosted voice relay or 100-player service is included.
 
 ## Coverage
 
@@ -39,16 +41,13 @@ See [development progress](PROGRESS.md) for completed work, test boundaries and 
 - `dist/cities.js`, `render.js`, `scenery.js`, `actors.js`, `overlay.js` draw buildings, roads, water, signs, combatants and HUD.
 - `dist/game.js`, `match.js`, `network.js` run the client and match protocol.
 
+## Server
+
+- `server/arena.mjs` runs the shared game logic. The public API accepts controls and validates the seat, readiness, team size, interaction range and action sequence. Anonymous seat tokens are browser-generated. Only hashes are stored in room records. Expired rooms are purged on later room creation.
+- `drizzle/0000_match_rooms.sql` is the initial schema for binding `DB`. The site manifest stays in the linked hosting repository. Use a Worker build with a D1 binding called DB, no static hosting flag and the ordered migrations in drizzle.
+- `tools/build-server.mjs` packs static responses and game logic into the generated Worker entry. Only requested map data is decompressed. `server/local.mjs` implements the local SQLite adapter. `dist/online.js` handles user input, snapshot reconciliation, invitations and reconnect attempts.
+- This request-driven transport is intended for small matches. It can incur substantial database latency and per-match writes. It does not run a continuous dedicated game process. The application does not verify identity beyond the anonymous seat, and online records remain local.
+
 ## Checks
 
-Run from the project root with Node.js 24.
-
-```sh
-node tests/smoke.cjs
-node tests/geography.cjs
-node tests/world.cjs
-node tests/rooms.cjs
-node tests/training.cjs
-```
-
-These cover the v6 regression harness, map inputs, meshes, drop logic and the host and client protocol with in-process transport. They do not measure frame rates or certify inter-device connectivity.
+Run `npm test` from the project root with Node.js 24. It rebuilds the Worker and checks legacy gameplay, all sectors, the direct protocol, training, SQL-backed room state, concurrency, two automated client lifecycles and packaged routes. It does not measure physical-device frame rates or certify real 4v4 matches.

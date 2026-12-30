@@ -188,7 +188,9 @@ for(const b of all('.full'))b.onclick=async()=>{
  if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
  else expand(true);
 };
-document.addEventListener('fullscreenchange',()=>{syncFull();resize()});
+document.addEventListener('fullscreenchange',()=>{
+ syncFull();if(document.fullscreenElement)lockLandscape();scheduleResize();
+});
 syncFull();
 const keys=new Set(),pointers=new Map();
 let stickId=null,jx=0,jz=0,sprint=false;
@@ -198,23 +200,31 @@ function resetStick(){
 function clear(){
  keys.clear();pointers.clear();resetStick();$('fire').classList.remove('firing');
 }
-function resize(){
- const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
- const turned=width<height;
- const widthGame=Math.max(width,height),heightGame=Math.min(width,height);
- const change=sideways!==turned||widthGame!==w||heightGame!==h;
- sideways=turned;w=widthGame;h=heightGame;
+let pendingResize=0;
+function scheduleResize(){
+ if(!pendingResize)pendingResize=requestAnimationFrame(()=>{pendingResize=0;resize()});
+}
+function resize(force=false){
+ const frame=D.landscapeFrame(innerWidth,innerHeight,window.visualViewport);
+ if(!frame)return;
+ const change=sideways!==frame.turned||frame.w!==w||frame.h!==h;
+ sideways=frame.turned;w=frame.w;h=frame.h;
+ stage.style.left=frame.left+'px';stage.style.top=frame.top+'px';
  stage.classList.toggle('sideways',sideways);
  stage.style.width=w+'px';stage.style.height=h+'px';
  mobile=sideways||matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||w<=980||h<540;
  document.body.classList.toggle('mobile',mobile);
  if(match)match.me.touch=mobile;
- if(renderer){renderer.size(w,h);O.resize(w,h);if(match&&mode!=='home')draw(0)}
+ if(renderer&&match&&(force===true||change||renderer.width!==w||renderer.height!==h)){
+  renderer.size(w,h);O.resize(w,h);if(mode==='play'||mode==='break')draw(0)
+ }
  if(change)clear();
 }
-addEventListener('resize',resize);
-addEventListener('pageshow',resize);
-screen.orientation?.addEventListener?.('change',()=>requestAnimationFrame(resize));
+addEventListener('resize',scheduleResize);
+addEventListener('pageshow',scheduleResize);
+window.visualViewport?.addEventListener('resize',scheduleResize);
+window.visualViewport?.addEventListener('scroll',scheduleResize);
+screen.orientation?.addEventListener?.('change',scheduleResize);
 resize();
 if(matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches)lockLandscape();
 let nextFrame=0,worldId=-1,returnTo='home',onlineResult=false;
@@ -228,14 +238,18 @@ const setup=D.setup(prefs,save),dresser=D.dresser(prefs,save);
 inv=D.inventory(()=>match,action,()=>$('map').classList.remove('big'));
 function running(){return mode==='play'||!!room?.started&&!!match&&['break','help','languages'].includes(mode)}
 function show(m){
- if(mode==='setup'&&m!=='setup')setup.close();
+ if(mode==='setup'&&m!=='setup'){
+  setup.close();scheduleResize();if(document.fullscreenElement)lockLandscape();
+ }
+ $('calls').hidden=true;
+ $('map').classList.remove('big');$('mapinfo').hidden=true;
  if(mode==='clothes')dresser.stop();
  mode=m;clear();inv?.close();if(m!=='play'){airSound(0);silence()}
  const home=['home','setup','room','training','clothes'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
  for(const id of ['help','break','score','setup','room','languages','training','clothes'])$(id).hidden=m!==id;
  if(!running()){cancelAnimationFrame(loopID);clearInterval(backup);loopID=0}
- if(m==='play'){$('map').classList.remove('big');$('mapinfo').hidden=true}
+
  if(running()&&!loopID){
   stamp=performance.now();nextFrame=stamp;acc=0;
   loopID=requestAnimationFrame(loop);
@@ -300,7 +314,7 @@ function start(opts,me,seed,practice=false){
  $('arena').setAttribute('aria-label',match.map.info.name);
  pauseLabels();
  $('land').hidden=false;
- show('play');resize();radio(0);
+ show('play');resize(true);radio(0);
 }
 function finish(){
  const win=match.place===1,team=match.squad;
@@ -326,7 +340,9 @@ function help(){if(mode==='play')pause();previous=mode;show('help')}
 function closeHelp(){show(previous)}
 function map(){if(mode==='play'){inv.close();$('map').classList.toggle('big')}}
 function configure(tab){
- returnTo=mode==='room'?'room':'home';show('setup');setup.choose(tab);
+ if(mode!=='room'&&mode!=='home')return;
+ returnTo=mode;show('setup');setup.choose(tab);
+ if(mobile&&tab===0)expand();
 }
 let connectionNumber=0;
 function cancel(){
@@ -437,7 +453,8 @@ on('trainNow',async()=>{
 });
 on('ride',()=>action('ride'));
 on('revive',()=>action('revive'));
-for(const id of ['equip','exitsetup'])on(id,()=>show(returnTo));
+on('equip',()=>{if(mode==='setup'&&setup.confirm())show(returnTo)});
+on('exitsetup',()=>{if(mode==='setup')show(returnTo)});
 on('sector',()=>configure(0));on('friends',multi);on('configroom',()=>configure(0));on('exitroom',home);on('create',()=>enter(true));on('cancelroom',cancel);
 $('joinform').onsubmit=e=>{e.preventDefault();enter(false)};
 on('launch',()=>{expand();enable();room?.launch()});
@@ -551,7 +568,7 @@ addEventListener('keydown',e=>{
  if(e.target instanceof HTMLButtonElement&&(k==='Enter'||(mode!=='play'&&k==='Space')))return;
  if(['training','clothes'].includes(mode)&&k==='Escape'){home();return}
  if(mode==='home'&&k==='Enter'){quickMatch();return}
- if(mode==='setup'&&k==='Escape'){show(returnTo);return}
+ if(mode==='setup'&&k==='Escape'){e.preventDefault();if(!setup.collapse(true))show(returnTo);return}
  if(mode==='room'&&k==='Escape'){home();return}
  if(mode==='help'&&k==='Escape'){closeHelp();return}
  if(!['break','play'].includes(mode))return;
@@ -576,7 +593,9 @@ addEventListener('keydown',e=>{
  if(k==='KeyN'){const el=$('pointOfView');el.value=match.me.fpp?'third':'first';setDisplay()}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',()=>{if(!room&&!opening)pause();else clear()});
+// Android can blur for a landscape lock, a keyboard or the fullscreen animation.
+// Pause practice only on an actual background transition, or desktop focus loss.
+addEventListener('blur',()=>{clear();if(!room&&!opening&&!mobile)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();airSound(0);if(!room)pause();else clear()}});
 function draw(dt){
  const g=match,c=renderer.camera(D.setCamera(g.camera(),w,h));
@@ -584,7 +603,7 @@ function draw(dt){
  c.speed=c.lean?0:car?Math.max(0,Math.abs(car.speed)-12)*.00046:g.view.air===3?.0028:g.view.air===2&&g.view.vy<-30?.006:0;
  const key=D.sceneKey(g.map,c);
  if(worldId!==key){world=D.landscape(g.map,c,!!renderer.gpu);worldId=key}
- O.skybox(c);D.actors(mesh,g,c,g.skyTime);renderer.send(c,world,mesh);O.sights(g,c);O.status(g,dt);inv.update(g);
+ O.skybox(c);mesh.skinUV=!!renderer.gpu;D.actors(mesh,g,c,g.skyTime);renderer.send(c,world,mesh);O.sights(g,c);O.status(g,dt);inv.update(g);
 }
 function frame(){
  const now=performance.now(),dt=Math.min(.48,(now-stamp)/1000);

@@ -32,3 +32,49 @@ const elbow=M.solve([0,0,0],[0,-.4,0],.3,.25,[0,0,-1]);
 assert(Math.abs(Math.hypot(...elbow)-.3)<1e-6);
 assert(Math.abs(Math.hypot(elbow[0],elbow[1]+.4,elbow[2])-.25)<1e-6);
 console.log('Both character rigs, three hairstyles, movement, flinch, crouch, equipment, IK and LOD checks passed');
+
+// Exercise the two live face paths without needing a DOM, a GPU or network files.
+const vm=require('node:vm'),fs=require('node:fs');
+const pixels=new Uint8ClampedArray(1024*512*4);
+for(let i=0;i<pixels.length;i+=4)pixels[i+((i/4)%1024>=512?1:0)]=155;
+const scene={...D};
+vm.runInNewContext(fs.readFileSync(require.resolve('../dist/wardrobe.js'),'utf8'),{
+ Drop:scene,Image:class { set src(value){assert.equal(value,'faces.webp');this.onload()} },
+ document:{createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:pixels})})})}
+});
+const W=scene.Wardrobe;
+function material(id){
+ for(let i=3;i<m.count;i+=4)if((m.words[i]>>>24)===id)return true;
+ return false;
+}
+const neutral={...base,i:0,stride:0,x:0,y:0,z:0};
+for(const skinUV of [false,true]){
+ m.reset();m.skinUV=skinUV;
+ for(const gender of [0,1]){
+  m.set(gender,0,0,0);
+  W.body(m,neutral,W.clean({gender,face:1}),1,1);
+  assert(material(skinUV?21+gender*3:32+gender));
+ }
+ if(!skinUV){
+  const sample=m.skinSamples.map((fn,i)=>fn(i,1.658,.131));
+  assert.notEqual(sample[0],sample[1],'different faces in the same frame');
+ }
+ m.reset();assert(!m.skinSamples?.length);
+}
+for(const gender of [0,1])for(const hair of [0,1,2]){
+ const look=W.clean({gender,hair}),height=[];
+ for(const air of [2,1,0]){
+  const subject={...neutral,air,y:air?100:0,move:1,sideStep:1,travel:0,stride:1};
+  m.reset().set(4,subject.y,2,.37);
+  W.body(m,Object.freeze(subject),look,1,3.8);
+  assert(material(21+gender*3)&&material(16),'face and hair carried through the drop');
+  let high=-Infinity,low=Infinity;
+  for(let j=1;j<m.count;j+=4){
+   high=Math.max(high,m.data[j]);low=Math.min(low,m.data[j]);
+  }
+  height.push(high-low);
+  assert.equal(m.mat,0);assert(m.count/12<5700);
+ }
+ assert(height[0]<1&&height[1]>1.55&&height[2]>1.65);
+}
+console.log('GPU face attributes, separate scanline textures, flight, parachute and landing rigs passed');

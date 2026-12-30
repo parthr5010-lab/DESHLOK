@@ -56,9 +56,16 @@ The pause menu saves the graphics preset, 30 or 60 FPS limit and camera to the e
 
 Node checks cover the presets, adaptive bounds, camera transitions, fists, all twelve weapons, zoom and restoring a snapshot. Chrome preview at Kankaria verified selecting 30 FPS, first person, custom 50% resolution and reflections off, then landing unarmed, picking up the Ranger, and returning to third person. This preview still showed 12–13 FPS. Neither limit is a guaranteed frame rate.
 
+## Character motion and landscape map selection · v16
+
+- Players and training bots now use one articulated body through free fall, parachuting and combat. Two-link arm and leg IK, curved mesh sections at joints, a weighted spine, stride blending, breathing and recoil run locally. The existing face atlas supplies skin in the wardrobe and in nearby gameplay through UVs on WebGL and individual samplers on the software path. Hair, clothing seams, gloves and boots follow the pose.
+- The renderer caches up to twelve head shapes, culls actors outside the view and selects detail by distance, zoom and graphics settings. It keeps the existing texture unit budget. Maps, profile keys, match rules and server state are unchanged.
+- State and district filters open inside the landscape stage. Preview loads are guarded against stale completions. Done saves a ready selection and Close discards the preview. Viewport changes update the stage, camera and touch layout together.
+- Verification included the Node suite across 79 sectors, character attributes, camera centring, pose isolation, protocol clients and training. Chrome checks covered the desktop wardrobe, switching Surat and Ahmedabad, cancelling a search, and a training jump through touchdown at 844 × 390, rotated 390 × 844 and 720 × 320. These were browser viewports. Physical Android hardware and multi-device real-player sessions remain unverified.
+
 ## Open work
 
-1. Improve facial motion and skinning, fabric and hair shading, pose blending, impact reactions and collision. Full skeletal deformation and photorealism are outstanding.
+1. Improve shoulder, facial and hand deformation, equipment contact and collision. The procedural rig still needs more detailed skinning, expression control and motion capture for photorealism.
 2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. The new HTTPS path bypasses direct negotiation. Continuous dedicated servers, lag compensation, account authentication, stronger anti-cheat, cloud saves, friends, voice and free text chat remain open. Do not treat protocol tests as human matches.
 3. Extend verified geographic coverage. Reconstructed details include heights, façades, shops, signs and parked vehicles. Terrain is level in the play area. Outside terrain and regional satellite images provide context. Sectors load individually, without cross-border streaming.
 4. Improve steering around obstacles, suspension, cabin details and road navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, gyro, expanded weather and directional audio.

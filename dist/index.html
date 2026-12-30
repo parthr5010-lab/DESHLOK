@@ -12,8 +12,8 @@
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=15">
-<link rel="stylesheet" href="india.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="india.css?v=16">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -191,9 +191,13 @@
    <div id="atlas">
     <div class="catalogue">
      <input id="searchSector" type="search" placeholder="Search city or landmark" aria-label="Search city or landmark" autocomplete="off">
-     <div class="areaFilters"><select id="region" aria-label="State or union territory"></select><select id="district" aria-label="District"></select></div>
+     <div class="areaFilters">
+      <button id="region" type="button" aria-label="State or union territory" aria-expanded="false" aria-controls="areaOptions"></button>
+      <button id="district" type="button" aria-label="District" aria-expanded="false" aria-controls="areaOptions"></button>
+     </div>
      <div id="towns"></div>
     </div>
+    <div id="areaOptions" role="group" hidden></div>
     <div class="cartography">
      <canvas id="streetGrid" width="640" height="640" aria-label="Street map"></canvas>
      <div id="mapError" role="status"></div>
@@ -300,5 +304,5 @@
 <button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=15"></script><script src="locations.js?v=15"></script><script src="island.js?v=15"></script><script src="locale.js?v=15"></script><script src="india.js?v=15"></script><script src="vehicles.js?v=15"></script><script src="match.js?v=15"></script><script src="render.js?v=15"></script><script src="scenery.js?v=15"></script><script src="cities.js?v=15"></script><script src="wardrobe.js?v=1201"></script><script src="clothes.js?v=15"></script><script src="training.js?v=15"></script><script src="actors.js?v=15"></script><script src="overlay.js?v=15"></script><script src="vendor/peer.js?v=15"></script><script src="network.js?v=15"></script><script src="online.js?v=15"></script><script src="setup.js?v=15"></script><script src="inventory.js?v=15"></script><script src="game.js?v=15"></script>
+<script src="brand.js?v=16"></script><script src="locations.js?v=16"></script><script src="island.js?v=16"></script><script src="locale.js?v=16"></script><script src="india.js?v=16"></script><script src="vehicles.js?v=16"></script><script src="match.js?v=16"></script><script src="render.js?v=16"></script><script src="scenery.js?v=16"></script><script src="cities.js?v=16"></script><script src="wardrobe.js?v=16"></script><script src="clothes.js?v=16"></script><script src="training.js?v=16"></script><script src="actors.js?v=16"></script><script src="overlay.js?v=16"></script><script src="vendor/peer.js?v=16"></script><script src="network.js?v=16"></script><script src="online.js?v=16"></script><script src="setup.js?v=16"></script><script src="inventory.js?v=16"></script><script src="game.js?v=16"></script>
 </body></html>

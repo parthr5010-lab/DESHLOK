@@ -13,7 +13,7 @@ class Mesh{
  set(x=0,y=0,z=0,a=0){
    this.x=x;this.y=y;this.z=z;this.c=cos(a);this.s=sin(a);return this;
  }
- reset(){this.count=0;this.tint=0;this.mat=0;this.faceSample=null;this.set();return this}
+ reset(){this.count=0;this.tint=0;this.mat=0;this.faceSample=null;if(this.skinSamples)this.skinSamples.length=0;this.set();return this}
  add(x,y,z,col){
    const n=this.count;
    if(n>=this.data.length){
@@ -80,6 +80,18 @@ class Mesh{
   let last=[x+rx,y,z];
   for(let i=1;i<=n;i++){const a=i*TAU/n,v=[x+cos(a)*rx,y,z+sin(a)*rz];this.tri([x,y,z],last,v,col);last=v;}
  }
+}
+// Keep the orientation tied to the layout viewport. Android may resize or
+// pan the visual viewport independently when the map search has focus.
+function landscapeFrame(layoutW,layoutH,v){
+ if(!(layoutW>0&&layoutH>0)||v&&(!v.width||!v.height))return null;
+ const width=Math.min(layoutW,Math.round(v?.width||layoutW));
+ const height=Math.min(layoutH,Math.round(v?.height||layoutH));
+ const turned=layoutW<layoutH;
+ const w=turned?height:width,h=turned?Math.min(width,Math.floor(height*.82)):Math.min(height,w);
+ if(w<2||h<2)return null;
+ const left=Math.round(v?.offsetLeft||0)+(turned?Math.round((width+h)*.5):0);
+ return {turned,w,h,left,top:Math.round(v?.offsetTop||0)};
 }
 function setCamera(c,w,h){
   c.w=w;c.h=h;c.ox=w/2;c.oy=h/2;
@@ -190,6 +202,14 @@ function createGpu(gl){
   vec3 N=`+(deriv?'normalize(cross(dFdx(pos),dFdy(pos)))':'vec3(0.,1.,0.)')+`;
   if(dot(V,N)<0.)N=-N;
   vec3 color=albedo;
+  if(material>=20.&&material<26.){
+   // Face vertices reuse RGB for UV and the blend into the temples.
+   float code=material-20.,female=step(2.5,code),skin=mod(code,3.);
+   vec3 base=skin<.5?vec3(.627,.384,.259):skin<1.5?vec3(.776,.518,.337):vec3(.467,.275,.204);
+   vec3 face=texture2D(atlas,vec2((albedo.r+female)*.5,albedo.g)).rgb;
+   color=mix(base,face*(skin<.5?.86:skin<1.5?1.:.68),albedo.b);
+   color*=.88+.19*max(0.,dot(N,normalize(vec3(-.38,.72,.6))));
+  }
   bool road=material==1.,paint=material==3.,chrome=material==4.;
   if(material>=11.&&material<=13.){
    vec2 uv=fract(vec2(abs(N.x)>.52?pos.z:pos.x,-pos.y)/vec2(material==12.?7.:9.,material==13.?3.3:6.5))*.492+.004;
@@ -223,6 +243,9 @@ function createGpu(gl){
   float NoV=clamp(dot(N,V),.01,1.);
   vec3 lighting=vec3(.23,.39,.56)*(moving>.5?1.61:1.)+.16*max(0.,dot(N,normalize(vec3(.36,.47,.8))));
   color*=mix(vec3(1.),lighting,night);
+  if(material==16.){
+   color+=vec3(.081,.072,.067)*pow(1.-NoV,2.)*(.4+.6*max(0.,N.y));
+  }
   if(material==15.){
    float rim=pow(1.-NoV,2.);
    float diffusion=clamp(dot(N,normalize(vec3(-.4,.79,.57)))*.56+.6,.2,1.);
@@ -322,6 +345,17 @@ function createGpu(gl){
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  };
  atlasImage.src='textures.webp';
+ // Static scenery and dynamic characters use unit seven on separate passes.
+ // This leaves the WebGL 1 sampler budget unchanged on mobile.
+ let faces=null;
+ function bindFaces(){
+  gl.activeTexture(gl.TEXTURE7);
+  if(faces){gl.bindTexture(gl.TEXTURE_2D,faces);return}
+  faces=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,faces);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,D.Wardrobe.portrait);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ }
  function target(n){
    const f=gl.createFramebuffer(),d=gl.createRenderbuffer(),t=tex(n);
    gl.bindFramebuffer(gl.FRAMEBUFFER,f);
@@ -393,7 +427,11 @@ function createGpu(gl){
   const wet=c.reflect!==false&&c.night&&c.alt<65;
   mirror(wet?Math.ceil(w/2):1,wet?Math.ceil(h/2):1);
   if(wet)terrain(-1);else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
-  scene(w,h);terrain(1);loaded=world;gl.uniform1f(U.moving,1);draw(dynamic,actors,true);
+  scene(w,h);terrain(1);loaded=world;
+  const skin=dynamic.skinUV&&D.Wardrobe?.portrait;
+  if(skin)bindFaces();
+  gl.uniform1f(U.moving,1);draw(dynamic,actors,true);
+  if(skin)gl.bindTexture(gl.TEXTURE_2D,textures[7]);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1);
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);use(P);
   if(c.lean)gl.uniform1f(P.night,0);
@@ -476,6 +514,8 @@ class Scanline{
     col|=0xff000000;
     if(mat===14&&m.faceSample){
       col=(col&0xffffff)|(244<<24);
+    }else if(mat>=32&&mat<48&&m.skinSamples?.[mat-32]){
+      col=(col&0xffffff)|((170+mat-32)<<24);
     }else if(mat===15&&c.studio){
       col=(col&0xffffff)|(245<<24);
     }else if(m.terrain&&(mat===1||mat===2||mat===7||mat===8||mat===9||mat>=11&&mat<=13)){
@@ -504,6 +544,10 @@ class Scanline{
     const d=1/dep[i],u=(x-w*.5)/f,X=c.x+(ax+u*c.rx)*d,Z=c.z+(az+u*c.rz)*d;
     const haze=clamp((d-32)*range,0,tag===239?.82:.97);
     let n=0,contrast=1;
+    if(tag>=170&&tag<186&&model.skinSamples?.[tag-170]){
+      const skin=model.skinSamples[tag-170](X,c.y+ay*d,Z);
+      pix[i]=pack(tone(skin,1-.32*(c.dark??Number(c.night))));continue;
+    }
     if(tag===244&&model.faceSample){
       pix[i]=pack(model.faceSample(X,c.y+ay*d,Z));continue;
     }
@@ -649,5 +693,5 @@ class Surface{
  }
  send(c,w,d){if(this.gpu)this.gpu(c,w,d);else this.cpu.render(c,w,d)}
 }
-Object.assign(D,{graphics,Mesh,tone,mix,Surface,Scanline,setCamera,project});
+Object.assign(D,{graphics,Mesh,tone,mix,Surface,Scanline,landscapeFrame,setCamera,project});
 })(globalThis.Drop);

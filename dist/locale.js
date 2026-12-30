@@ -27,6 +27,8 @@ const dictionary=new Map([
  ["Wait for complete teams.",["ટીમ પૂરી થાય ત્યાં સુધી રાહ જુઓ.","टीम पूरी होने तक रुकें।"]],
  ["Find match uses the game server. Private rooms can also use a direct connection. Online matches have no bots.",["મૅચ સર્વર પર ચાલે છે. ખાનગી રૂમમાં સીધું પણ જોડાઈ શકાય છે. ઑનલાઇન બૉટ નથી.","मैच सर्वर पर चलता है। निजी रूम में सीधे भी जुड़ सकते हैं। ऑनलाइन बॉट नहीं हैं।"]],
  ["Send your code or invite link. Rejoin with the same browser tab after a temporary disconnect.",["કોડ કે આમંત્રણ લિંક મોકલો. જોડાણ તૂટે તો એ જ ટૅબથી ફરી જોડાઓ.","कोड या लिंक भेजें। कनेक्शन टूटे तो उसी टैब से फिर जुड़ें।"]],
+ ["State or union territory",["રાજ્ય અથવા કેન્દ્રશાસિત પ્રદેશ","राज्य या केंद्रशासित प्रदेश"]],
+ ["Map unavailable · Select again",["નકશો મળ્યો નથી · ફરી પસંદ કરો","नक्शा उपलब्ध नहीं है · फिर से चुनें"]],
  ["District",["જિલ્લો","ज़िला"]],["All districts",["બધા જિલ્લા","सभी ज़िले"]],
  ["Clothes",["કપડાં","कपड़े"]],["Save outfit",["સાચવો","सहेजें"]],["Character",["પાત્ર","पात्र"]],
  ["Bot training",["બૉટ તાલીમ","बॉट प्रशिक्षण"]],["Start training",["તાલીમ શરૂ કરો","प्रशिक्षण शुरू करें"]],

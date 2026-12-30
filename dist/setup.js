@@ -79,7 +79,7 @@ function setup(prefs,apply){
  for(const b of document.querySelectorAll('#homeLights button'))b.onclick=()=>{
   prefs.lighting=b.dataset.light;labels();apply();
  };
- let turn=0;
+ let turn=0,pending=null,opened=null;
  function labels(){
   highlight($('homeLights'),prefs.lighting);$('lobby').dataset.light=prefs.lighting;
   $('maplabel').textContent=t('Map')+' · 2 km';$('teamname').textContent=t(teamName(prefs.teamSize));
@@ -93,6 +93,7 @@ function setup(prefs,apply){
   ensure(row.id).then(d=>{if(current()===row)draw(canvas.getContext('2d'),d,164)}).catch(()=>{if(current()===row)$('coordTag').textContent='Map unavailable · Retry'});
  }
  function select(row){
+  pending=null;
   const ticket=++turn,ctx=$('streetGrid').getContext('2d');$('mapData').style.visibility='';
   $('equip').disabled=true;
   $('mapError').textContent=t('Loading battleground…');$('mapError').hidden=false;
@@ -106,7 +107,7 @@ function setup(prefs,apply){
   for(const b of $('towns').children)b.setAttribute('aria-pressed',b.dataset.id===row.id);
   ensure(row.id).then(g=>{
    if(turn!==ticket)return;
-   prefs.arena=row.id;prefs.map=g.eco==='dry'?2:0;apply();labels();
+   pending={arena:row.id,map:g.eco==='dry'?2:0};
    draw(ctx,g,640);
    ctx.strokeStyle='#f7eabc42';ctx.lineWidth=1;
    for(let i=0;i<=640;i+=160){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,640);ctx.moveTo(0,i);ctx.lineTo(640,i);ctx.stroke()}
@@ -119,14 +120,54 @@ function setup(prefs,apply){
     c.beginPath();c.arc(g.sat[1]*256,g.sat[2]*256,12,0,Math.PI*2);
     c.lineWidth=9;c.strokeStyle='#141c1e';c.stroke();c.lineWidth=5;c.strokeStyle='#ffca52';c.stroke();$('earthPreview').hidden=false;
    };img.src='data:image/jpeg;base64,'+g.sat[0];
-  }).catch(()=>{if(turn===ticket)$('mapError').textContent='Map unavailable · Select again'});
+  }).catch(()=>{if(turn===ticket)$('mapError').textContent=t('Map unavailable · Select again')});
  }
- const region=$('region'),district=$('district'),search=$('searchSector');
- function divisions(){
-  district.replaceChildren(new Option(t('All districts'),''));
-  const options=rows.filter(r=>!region.value||r.state===region.value);
-  for(const name of [...new Set(options.map(r=>r.district))].sort())district.add(new Option(name,name));
+ const region=$('region'),district=$('district'),search=$('searchSector'),options=$('areaOptions');
+ function collapse(focus=false){
+  if(!opened)return false;
+  const button=opened;opened=null;button.setAttribute('aria-expanded','false');
+  options.hidden=true;options.replaceChildren();
+  if(focus)button.focus({preventScroll:true});
+  return true;
  }
+ function caption(button,value){
+  button.value=value;
+  const text=value||t(button===region?'All of India':'All districts');
+  button.replaceChildren(Object.assign(document.createElement('span'),{textContent:text}));
+  button.title=text;
+ }
+ function toggle(button){
+  const was=opened===button;collapse();if(was)return;
+  opened=button;button.setAttribute('aria-expanded','true');
+  const states=button===region;
+  const pool=rows.filter(r=>states||!region.value||r.state===region.value);
+  options.setAttribute('aria-label',button.getAttribute('aria-label'));
+  for(const name of ['',...new Set(pool.map(r=>states?r.state:r.district).sort())]){
+   const item=document.createElement('button');item.type='button';
+   item.textContent=name||t(states?'All of India':'All districts');
+   item.setAttribute('aria-pressed',button.value===name);
+   item.onclick=()=>{
+    if(opened!==button)return;
+    caption(button,name);if(states)caption(district,'');
+    collapse(true);search.value='';refilter();
+   };
+   options.appendChild(item);
+  }
+  options.hidden=false;options.scrollTop=0;
+  const selected=options.querySelector('[aria-pressed=true]');
+  if(selected){options.scrollTop=Math.max(0,selected.offsetTop-8);selected.focus({preventScroll:true})}
+ }
+ for(const b of [region,district])b.onclick=()=>toggle(b);
+ $('setup').addEventListener('pointerdown',e=>{
+  if(opened&&!options.contains(e.target)&&!e.target.closest('.areaFilters'))collapse();
+ });
+ search.onfocus=()=>collapse();
+ options.onkeydown=e=>{
+  const shift={ArrowDown:2,ArrowUp:-2,ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(!shift)return;
+  const buttons=[...options.children],i=buttons.indexOf(e.target);
+  buttons[(i+shift+buttons.length)%buttons.length].focus();e.preventDefault();
+ };
  function filter(){
   const q=search.value.trim().toLowerCase(),list=$('towns');list.replaceChildren();
   for(const r of rows){
@@ -136,7 +177,7 @@ function setup(prefs,apply){
    if(!q.split(/\s+/).every(word=>keywords.includes(word)))continue;
    const b=document.createElement('button');b.dataset.id=r.id;b.type='button';
    b.append(Object.assign(document.createElement('strong'),{textContent:r.city}),Object.assign(document.createElement('small'),{textContent:r.poi+' · '+r.code}));
-   b.setAttribute('aria-pressed',r.id===prefs.arena);b.onclick=()=>select(r);list.append(b)
+   b.setAttribute('aria-pressed',r.id===(pending?.arena||prefs.arena));b.onclick=()=>{collapse();search.blur();select(r)};list.append(b)
   }
   if(!list.childElementCount)list.textContent=t('No matching sector');
   list.scrollTop=0;
@@ -145,23 +186,23 @@ function setup(prefs,apply){
   filter();
   const list=$('towns');
   const first=list.querySelector('[aria-pressed=true]')||list.firstElementChild;
-  if(first)first.click();
+  if(first)select(tile(first.dataset.id));
   else{
-   turn++;$('equip').disabled=true;$('mapError').hidden=false;$('mapError').textContent=t('No matching sector');
+   turn++;pending=null;$('equip').disabled=true;$('mapError').hidden=false;$('mapError').textContent=t('No matching sector');
    $('streetGrid').getContext('2d').clearRect(0,0,640,640);$('mapData').style.visibility='hidden';
   }
  }
- region.onchange=()=>{search.value='';divisions();refilter()};
- district.onchange=()=>{search.value='';refilter()};
+ search.onkeydown=e=>{
+  if(e.key==='Enter'){e.preventDefault();search.blur()}
+ };
  search.oninput=refilter;
  function choose(tab){
-  turn++;$('equip').textContent=t('Done');$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
+  collapse();turn++;$('equip').textContent=t('Done');$('equip').disabled=false;$('settings').hidden=tab!==0;$('categories').hidden=tab!==2;
   const box=$('choices');box.replaceChildren();box.hidden=tab===0;box.className=['maps','modes','weapons'][tab];
   tabs.forEach((el,j)=>el.setAttribute('aria-pressed',j===tab));
   if(tab===0){
-   region.replaceChildren(new Option(t('All of India'),''));
-   for(const state of [...new Set(rows.map(r=>r.state))].sort())region.add(new Option(state,state));
-   search.value='';divisions();filter();select(current());
+   pending=null;caption(region,'');caption(district,'');
+   search.value='';filter();select(current());
    const active=$('towns').querySelector('[aria-pressed=true]');if(active)$('towns').scrollTop=active.offsetTop-$('towns').offsetTop;
    return;
   }
@@ -192,7 +233,12 @@ function setup(prefs,apply){
   });if(tab===2)gunFilter(active);
  }
  tabs.forEach((b,i)=>b.onclick=()=>choose(i));
- labels();return {choose,labels,close:()=>{turn++}};
+ function confirm(){
+  if($('equip').disabled)return false;
+  if(pending){Object.assign(prefs,pending);apply();labels()}
+  return true;
+ }
+ labels();return {choose,labels,collapse,confirm,close(){turn++;collapse();pending=null;search.blur()}};
 }
 Object.assign(D,{setup,silhouette,lightTitle,mapTitle,highlight});
 })(globalThis.Drop);

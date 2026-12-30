@@ -97,26 +97,34 @@ function aircraft(m,g){
  m.mat=5;m.box(0,8.66,-17,.35,.14,.31,0xff3425);m.mat=0;
  m.set();
 }
-function diver(m,a,c,close){
- const p=D.Wardrobe.colors(c);
- m.set(a.x,a.y+1,a.z,a.yaw);
- const link=(v,w,r,R,col)=>m.sleeve(v,w,r,R,col,close?12:6);
- link([0,0,-.32],[0,0,.26],.164,.21,p.coat);
- link([0,0,.32],[0,0,.55],.109,.116,p.skin);
- link([0,.022,.34],[0,.033,.53],.114,.133,0x211b19);
- if(c.hair===2)link([0,.13,.44],[.04,.194,.22],.049,.032,0x201b18);
- for(const k of [-1,1]){
-  const knee=[k*.19,-.091,-.689],ankle=[k*.36,.125,-1.016],elbow=[k*.46,.115,.086];
-  link([k*.175,0,.219],elbow,.09,.067,p.coat);
-  link(elbow,[k*.731,.202,.29],.067,.043,p.cloth);
-  link([k*.731,.202,.29],[k*.813,.199,.333],.043,.035,p.glove);
-  link([k*.095,0,-.31],knee,.112,.079,p.leg);link(knee,ankle,.087,.054,p.leg);
-  link(ankle,[k*.368,.153,-1.169],.078,.073,p.boot);
+// Animation has its own clock and must never feed back into combat or network state.
+const poses=new WeakMap();
+function motion(a,now){
+ let p=poses.get(a);
+ if(!p||p.air!==a.air||now<p.time||now-p.time>.35){
+  const view=Object.create(a);
+  Object.assign(view,{sideStep:0,travel:1,move:a.move,duck:a.duck||0,stride:a.stride});
+  p={view,time:now,x:a.x,z:a.z,air:a.air};poses.set(a,p);
  }
+ const v=p.view,dt=now-p.time;
+ if(dt>0){
+  const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz),blend=1-Math.exp(-dt*14);
+  if(d>.0005&&d<3){
+   const s=sin(a.yaw),c=cos(a.yaw);
+   v.sideStep+=((dx*c-dz*s)/d-v.sideStep)*blend;
+   v.travel+=((dx*s+dz*c)/d-v.travel)*blend;
+  }
+  v.move+=(a.move-v.move)*blend;
+  v.duck+=((a.duck||0)-(v.duck||0))*blend;
+  v.stride+=Math.abs(a.stride-v.stride)>4?a.stride-v.stride:(a.stride-v.stride)*(1-Math.exp(-dt*30));
+  p.x=a.x;p.z=a.z;p.time=now;
+ }
+ return v;
 }
 function person(m,a,game,cam){
- const mine=a===game.view,far=dist(a,cam)>18,c=a.look||D.Wardrobe.defaults;
- if(a.air===2)return diver(m,a,c,mine||!far);
+ const mine=a===game.view,c=a.look||D.Wardrobe.defaults;
+ const range=Math.hypot(a.x-cam.x,a.y+1-cam.y,a.z-cam.z);
+ const far=!mine&&range>(cam.lean?10:cam.fine?24:16)*Math.max(1,(cam.focal||0)/650);
  if(a.y<9){
   m.set(a.x,.052,a.z,a.yaw);
   m.oval(0,0,0,.32,.222,game.map.night?0x162734:0x4c4637,10);
@@ -124,7 +132,7 @@ function person(m,a,game,cam){
  if(mine&&!cam.show)return;
  const accent=mine?paints[0]:a.team===game.me.team?0x49e6ff:paints[1+a.i%5];
  m.set(a.x,a.y,a.z,a.yaw);m.tint=a.hit>0&&!mine?.46:0;
- const {lift,dy}=D.Wardrobe.body(m,a,c,far?0:1,game.skyTime);
+ const {lift,dy}=D.Wardrobe.body(m,motion(a,game.skyTime),c,far?0:1,game.skyTime);
  if(a.air===1)parachute(m,accent);
  else if(a.wep>=0){
    const gun=D.weapons[a.wep].base??a.wep,y=1.39+dy,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+a.wep];
@@ -157,14 +165,22 @@ function person(m,a,game,cam){
 // action hit tests still use the authoritative eye, even when looking up or down.
 function hands(m,a,c,now){
  if(!c.first||a.zoom>.63)return;
- const outfit=D.Wardrobe.colors(a.look||D.Wardrobe.defaults),hand=outfit.glove;
+ const look=a.look||D.Wardrobe.defaults,outfit=D.Wardrobe.colors(look),hand=outfit.glove;
  const bob=sin(a.stride)*a.move*.011,breath=sin(now*2)*.003;
  const lift=breath+bob-a.zoom*.24-((a.reloading||a.healing) ? .1 : 0);
  const pt=(x,y,z)=>[c.x+c.rx*x+c.ux*(y+lift)+c.fx*z,c.y+c.uy*(y+lift)+c.fy*z,c.z+c.rz*x+c.uz*(y+lift)+c.fz*z];
  m.set();m.mat=15;
  const fist=(k,x,y,z)=>{
-  m.sleeve(pt(k*.26,-.32,.13),pt(x+k*.037,y-.065,z-.082),.075,.046,outfit.coat,9);
-  m.sleeve(pt(x+k*.037,y-.065,z-.082),pt(x,y,z),.046,.058,hand,10);
+  const forearm=pt(k*.26,-.32,.13),wrist=pt(x+k*.037,y-.065,z-.082);
+  const along=t=>forearm.map((v,j)=>v+(wrist[j]-v)*t);
+  const bare=!look.jacket&&!look.outfit;
+  m.sleeve(forearm,along(.7),.074,.052,bare?outfit.skin:outfit.coat,12);
+  m.sleeve(along(.7),wrist,.052,.041,bare?outfit.skin:outfit.coat,12);
+  if(!bare||look.gloves){
+   m.sleeve(along(.81),wrist,.052,.048,0x272a2d,12);
+   m.sleeve(along(.84),along(.88),.053,.052,tone(outfit.coat,1.36),12);
+  }
+  m.sleeve(wrist,pt(x,y,z),.042,.052,hand,12);
   for(let i=0;i<4;i++){
    const u=x+(i-1.5)*.023;
    m.sleeve(pt(u,y+.034,z-.008),pt(u,y+.019,z+.041),.014,.012,tone(hand,1.16),7);
@@ -201,7 +217,13 @@ function actors(mesh,g,c,now){
  if(me.air&&dist(g.flight,me)<225&&Math.abs(me.y-g.flight.y)<150)aircraft(m,g);
  for(const a of g.actors){
   if(!a.alive||a.air===3||a.ride>=0)continue;
-  if(a!==me&&((a.x-c.x)*c.fx+(a.z-c.z)*c.fz+(a.y-c.y)*c.fy<-4||dist(a,me)>(me.zoom>.25?540:225)))continue;
+  if(a!==me){
+   const dx=a.x-c.x,dz=a.z-c.z,dy=a.y+1-c.y,depth=dx*c.fx+dz*c.fz+dy*c.fy;
+   const r=a.air===1?9:2;
+   if(depth<-r||dist(a,me)>(me.zoom>.25?540:225))continue;
+   if(c.focal&&(Math.abs(dx*c.rx+dz*c.rz)>r+(depth+r)*c.ox/c.focal||
+    Math.abs(dx*c.ux+dy*c.uy+dz*c.uz)>r+(depth+r)*c.oy/c.focal))continue;
+  }
   // Keep teammates clear of the camera until they have split from the jump.
   if(a!==me&&a.air&&me.air&&Math.abs(me.y-a.y)<4&&dist(a,me)<(a.air===1?5.5:2.75))continue;
   person(m,a,g,c);

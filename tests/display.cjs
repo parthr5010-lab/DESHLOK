@@ -43,3 +43,33 @@ peer.me.fpp=true;a.fpp=false;
 D.restore(peer,D.snapshot(g,0,[]));assert(peer.camera().first);
 assert(g.camera().show);
 console.log('Four graphics presets, adaptive custom cap, FPP and TPP with fists, all weapons, scope and snapshot passed');
+
+const phone=D.landscapeFrame(390,844);
+assert.deepEqual(phone,{turned:true,w:844,h:390,left:390,top:0});
+assert.equal(D.landscapeFrame(390,844,{width:0,height:0}),null);
+for(const [width,height,visible] of [[390,844],[844,390],[720,320],[1920,1080],
+ [390,844,{width:390,height:347,offsetTop:28}],[844,390,{width:844,height:225}]]){
+ const rect=D.landscapeFrame(width,height,visible);
+ assert(rect.w>rect.h);
+ assert.equal(rect.turned,width<height);
+ assert.equal(rect.top,visible?.offsetTop||0);
+ const c=D.setCamera(g.camera(),rect.w,rect.h);
+ const center=D.project(c,c.x+8*c.fx,c.y+8*c.fy,c.z+8*c.fz);
+ assert(Math.abs(center.x-rect.w/2)<1e-6&&Math.abs(center.y-rect.h/2)<1e-6);
+}
+const cam=D.setCamera(g.camera(),phone.w,phone.h);
+const other={...a,i:1,team:1,human:false,look:D.Wardrobe.uniform(1)};
+g.actors=[a,other];g.map.pickups=[];g.map.rides=[];
+function drawAt(x,y,z){
+ Object.assign(other,{x,y,z});
+ const state=JSON.stringify(g.actors);
+ D.actors(mesh,g,cam,g.skyTime);
+ assert.equal(JSON.stringify(g.actors),state);
+ return mesh.count;
+}
+const behind=drawAt(cam.x-25*cam.fx,cam.y-25*cam.fy,cam.z-25*cam.fz);
+assert.equal(drawAt(cam.x+40*cam.rx,cam.y,cam.z+40*cam.rz),behind);
+assert(drawAt(cam.x+7*cam.fx,cam.y+7*cam.fy,cam.z+7*cam.fz)>behind);
+g.skyTime+=.05;
+drawAt(other.x+.12,other.y,other.z);
+console.log('Landscape, keyboard, rotation, HUD centre, bot culling and pose isolation passed');

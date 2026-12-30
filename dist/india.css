@@ -50,12 +50,6 @@
 #players{max-height:37cqh;overflow:auto;touch-action:pan-y}
 #players>div,#players small{touch-action:pan-y}
 #room #needplayers{font-size:14px;color:#fad282}
-#intro{position:absolute;inset:0;z-index:1200;display:flex;flex-direction:column;justify-content:center;gap:2cqh;background:radial-gradient(ellipse,#18242a,#04080c 65%);color:#efc478;text-transform:uppercase;animation:studio 1.8s ease both}
-#intro strong{font:700 min(5cqw,10cqh)/1 Barlow,sans-serif;letter-spacing:.055em;background:linear-gradient(#ffecc2,#c79a4e 55%,#fff2cb);color:transparent;background-clip:text}
-#intro img{width:min(18cqh,12cqw)}
-#intro span{letter-spacing:.16em;color:#ebe1cd}
-#intro small{position:absolute;right:4%;bottom:6%;color:white}
-@keyframes studio{0%{opacity:1}10%{transform:scale(.98)}77%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
 @container (max-height:560px){
  #lobby .hero{margin-bottom:10.5cqh}
  #lobby h1{font-size:min(11.8cqw,17.9cqh)}

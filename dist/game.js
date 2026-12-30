@@ -158,7 +158,9 @@ for(const b of all('.audio'))b.onclick=()=>{
  if(bus)bus.gain.value=prefs.sound?.52:0;if(!prefs.sound){silence();airSound(0)}
 };
 // Start in the dimensions provided by the host. A real tap can expand the browser.
-const fullAllowed=!!document.fullscreenEnabled&&!!document.documentElement.requestFullscreen;
+const nativeApp=!!document.querySelector('meta[name="deshlok-native"]');
+$('appInfo').hidden=!nativeApp;
+const fullAllowed=!nativeApp&&!!document.fullscreenEnabled&&!!document.documentElement.requestFullscreen;
 let opening=false;
 function syncFull(){
  for(const b of all('.full')){
@@ -248,6 +250,7 @@ function show(m){
  const home=['home','setup','room','training','clothes'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
  for(const id of ['help','break','score','setup','room','languages','training','clothes'])$(id).hidden=m!==id;
+ D.motion.show(m);
  if(!running()){cancelAnimationFrame(loopID);clearInterval(backup);loopID=0}
 
  if(running()&&!loopID){
@@ -372,6 +375,9 @@ on('invite',async()=>{
  }
 });
 async function enter(owner,quick=false,resuming=false){
+ if(!navigator.onLine&&!resuming){
+  $('connection').textContent=t('You are offline. Try bot training or reconnect.');return;
+ }
  const number=++connectionNumber;
  const code=$('code').value.replace(/[ -]/g,'').trim().toUpperCase();
  if(!owner&&!/^[A-HJ-NP-Z2-9]{7}$/.test(code)){
@@ -442,14 +448,16 @@ on('practice',trainingPanel);on('closeTraining',home);
 on('trainNow',async()=>{
  if(practiceBusy||mode!=='training')return;
  const id=prefs.arena;
- practiceBusy=true;$('trainNow').disabled=true;$('trainingStatus').textContent=t('Loading battleground…');enable();expand();
+ D.motion.loading(true);practiceBusy=true;$('trainNow').disabled=true;$('trainingStatus').textContent=t('Loading battleground…');enable();expand();
  try{
+  // Paint the loading state before decoding a large local sector.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
   await D.India.ensure(id);
   if(mode!=='training')return;
   const opts={arena:id,map:prefs.map,teamSize:1,guns:Array(12).fill(0),difficulty:prefs.difficulty,lighting:prefs.lighting,looks:[prefs.appearance]};
   start(opts,0,crypto.getRandomValues(new Uint32Array(1))[0],true);
  }catch(e){console.error('Training start',e);$('trainingStatus').textContent=t('Map unavailable. Retry.')}
- finally{practiceBusy=false;$('trainNow').disabled=false}
+ finally{D.motion.loading(false);practiceBusy=false;$('trainNow').disabled=false}
 });
 on('ride',()=>action('ride'));
 on('revive',()=>action('revive'));
@@ -471,11 +479,11 @@ const invitation=/^#(direct|room)=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash);
 function resumeSeat(){
  const code=hosted&&D.Online.lastRoom();
  if(!code||room||invitation&&(invitation[1]!=='room'||code!==invitation[2]))return false;
- $('intro').hidden=true;$('code').value=code;$('transport').value='server';
+ D.motion.skip();$('code').value=code;$('transport').value='server';
  multi();enter(false,false,true);return true;
 }
 if(!resumeSeat()&&invitation){
- $('intro').hidden=true;
+ D.motion.skip();
  $('code').value=invitation[2];$('transport').value=invitation[1]==='direct'?'direct':'server';
  multi();
 }
@@ -561,7 +569,7 @@ addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.target instanceof HTMLSelectElement&&e.code!=='Escape')return;
  const k=e.code;
  if(mode==='languages'&&k==='Escape'){show(languageFrom);return}
- if(!$('intro').hidden){$('intro').hidden=true;return}
+ if(!$('intro').hidden){e.preventDefault();D.motion.skip();return}
  if(mode==='play'&&k==='Enter'&&match.me.air){
   e.preventDefault();if(!e.repeat)action('land');return;
  }
@@ -650,4 +658,32 @@ addEventListener('pageshow',e=>{
  if(!e.persisted||!room?.remote||!room.dead)return;
  home();resumeSeat()
 });
+// Allow Android Back to use the same paths as touch and keyboard controls.
+window.deshlokBack=()=>{
+ if(!$('intro').hidden){D.motion.skip();return true}
+ if(mode==='home')return false;
+ if(mode==='languages')show(languageFrom);
+ else if(mode==='setup'){if(!setup.collapse(true))show(returnTo)}
+ else if(mode==='help')closeHelp();
+ else if(mode==='break')resume();
+ else if(mode==='play'){
+  if(!$('calls').hidden)$('calls').hidden=true;
+  else if(inv.opened)inv.close();
+  else if($('map').classList.contains('big'))map();
+  else pause();
+ }else home();
+ return true;
+};
+let installPrompt;
+addEventListener('beforeinstallprompt',event=>{
+ if(nativeApp||matchMedia('(display-mode: standalone)').matches)return;
+ event.preventDefault();installPrompt=event;$('installApp').hidden=false;
+});
+on('installApp',async()=>{
+ if(!installPrompt)return;
+ const event=installPrompt;installPrompt=null;$('installApp').hidden=true;
+ try{await event.prompt();await event.userChoice}catch{flash('Install unavailable')}
+});
+addEventListener('appinstalled',()=>{installPrompt=null;$('installApp').hidden=true});
+if(mode==='home')D.motion.welcome();
 })(globalThis.Drop);

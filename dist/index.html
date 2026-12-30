@@ -6,14 +6,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="game.webmanifest">
+<link rel="manifest" href="game.webmanifest?v=18">
+<link rel="apple-touch-icon" href="launcher-192.png">
 <meta name="theme-color" content="#081d29">
 <meta name="description" content="Online Battle Royale on mapped Indian streets. Join a real solo, duo or squad room.">
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=17">
-<link rel="stylesheet" href="india.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="india.css?v=18">
+<link rel="stylesheet" href="motion.css?v=18">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -59,6 +61,7 @@
 <main id="lobby">
  <div id="tools">
   <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
+  <button id="installApp" hidden class="icon" aria-label="Install app" title="Install app"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
   <button id="guide" class="icon" aria-label="How to play" title="How to play"><svg><use href="#pad"/></svg></button>
   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -238,6 +241,11 @@
   <button id="exithelp" class="icon" aria-label="Close controls"><svg><use href="#close"/></svg></button>
   <h2>How to play</h2>
   <p id="byline"></p>
+  <div id="motionControls">
+   <button class="secondary" id="replayIntro"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></svg>Replay intro</button>
+   <button class="secondary" id="motionToggle" aria-pressed="true">Animations</button>
+  </div>
+  <p id="appInfo" hidden>Maps and bot training are available offline. Online matches need a connection.</p>
   <p id="connectionGuide">Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
   <p>Each map covers a 2 km square. Outside these sectors, geographical coverage is unavailable. Streets and building shapes are simplified. Shop signs, heights and vehicles may be fictional.</p>
   <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
@@ -301,8 +309,17 @@
   <button class="leave secondary">Back to lobby</button>
  </section>
 </aside>
-<button id="intro" hidden><img src="icon.svg" alt=""><strong></strong><span></span><small>Skip ›</small></button>
+<button id="intro" hidden aria-label="Skip intro">
+ <span class="cityPlate"></span><span class="horizon"></span>
+ <span class="signature" aria-hidden="true">
+  <svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M14 79 50 12l36 67-36-17zm20-22 16-8 16 8-16-27zM30 76 50 67l20 9-20 10z"/></svg>
+  <strong id="studioName"></strong><span id="studioLine"></span><em>Presents</em>
+ </span>
+ <canvas id="flyover" width="1" height="1" aria-hidden="true"></canvas>
+ <span class="filmTitle"><b><i id="splashName"></i><i id="splashTail"></i></b><span id="splashLine"></span></span>
+ <small>Skip <svg viewBox="0 0 18 18"><path d="m3 4 7 5-7 5m11-10v10"/></svg></small><i class="playhead"></i>
+</button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=17"></script><script src="locations.js?v=17"></script><script src="island.js?v=17"></script><script src="locale.js?v=17"></script><script src="india.js?v=17"></script><script src="vehicles.js?v=17"></script><script src="match.js?v=17"></script><script src="render.js?v=17"></script><script src="scenery.js?v=17"></script><script src="cities.js?v=17"></script><script src="wardrobe.js?v=17"></script><script src="clothes.js?v=17"></script><script src="training.js?v=17"></script><script src="actors.js?v=17"></script><script src="overlay.js?v=17"></script><script src="vendor/peer.js?v=17"></script><script src="network.js?v=17"></script><script src="online.js?v=17"></script><script src="setup.js?v=17"></script><script src="inventory.js?v=17"></script><script src="game.js?v=17"></script>
+<script src="brand.js?v=18"></script><script src="locations.js?v=18"></script><script src="island.js?v=18"></script><script src="locale.js?v=18"></script><script src="india.js?v=18"></script><script src="vehicles.js?v=18"></script><script src="match.js?v=18"></script><script src="render.js?v=18"></script><script src="scenery.js?v=18"></script><script src="cities.js?v=18"></script><script src="wardrobe.js?v=18"></script><script src="clothes.js?v=18"></script><script src="training.js?v=18"></script><script src="actors.js?v=18"></script><script src="overlay.js?v=18"></script><script src="vendor/peer.js?v=18"></script><script src="network.js?v=18"></script><script src="online.js?v=18"></script><script src="motion.js?v=18"></script><script src="setup.js?v=18"></script><script src="inventory.js?v=18"></script><script src="game.js?v=18"></script>
 </body></html>

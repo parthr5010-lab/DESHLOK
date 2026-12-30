@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {extname} from 'node:path';
 import assert from 'node:assert/strict';
-const types={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.webmanifest':'application/manifest+json','.woff':'font/woff','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.mp3':'audio/mpeg'};
+const types={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.webmanifest':'application/manifest+json','.woff':'font/woff','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'};
 const text=file=>readFileSync(file,'utf8');
 const assets={};
 function visit(path=''){
@@ -14,7 +14,7 @@ function visit(path=''){
   const ext=extname(name),mime=types[ext];assert(mime,item);
   let raw=readFileSync('dist/'+item);
   if(item==='index.html')raw=Buffer.from(raw.toString().replace('<head>','<head><meta name="match-service" content="https">'));
-  const zipped=!['.woff','.webp','.mp3'].includes(ext);
+  const zipped=!['.woff','.webp','.mp3','.png'].includes(ext);
   assets[item]=[mime,zipped,(zipped?gzipSync(raw,{level:9}):raw).toString('base64'),'"'+createHash('sha256').update(raw).digest('hex').slice(0,22)+'"'];
  }
 }

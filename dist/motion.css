@@ -1,0 +1,58 @@
+/* Short compositor animations. Gameplay keeps its own camera and input coordinates. */
+#intro{display:grid;place-items:center;isolation:isolate;overflow:hidden;background:#040a10;position:absolute;inset:0;z-index:1200;width:100%;height:100%;text-transform:uppercase;color:#fff1c8;animation:exitFilm 4.8s linear both}
+#intro:active,#intro:focus{filter:none;outline:0;translate:none}
+#intro>*{grid-area:1/1;pointer-events:none}
+#intro .cityPlate{position:absolute;inset:0;background:linear-gradient(180deg,#030b165c,transparent 25%,#08141ec2 76%,#020910),linear-gradient(90deg,#0208109e,transparent 79%),var(--cover) center 47%/cover;animation:plate 4.8s ease-out both}
+#intro .horizon{position:absolute;inset:0;background:radial-gradient(ellipse at 83% 34%,#ffb55469,transparent 34%);animation:glow 4.8s linear both}
+#intro .signature{width:100%;display:grid;justify-items:center;gap:1.6cqh;animation:signature 1.97s ease both}
+.signature svg{width:15.6cqh;height:15.6cqh;fill:none;stroke:#ffcf80;stroke-width:2;stroke-dasharray:310;animation:trace 1.42s cubic-bezier(.35,0,.13,1) both}
+.signature strong{font:700 min(6cqw,10.1cqh)/1.05 Barlow,sans-serif;letter-spacing:.065em;background:linear-gradient(110deg,#e5b45a 24%,#fff6d2 46%,#ce8636 61%,#eac37e 84%) 100%/215% 100%;background-clip:text;color:transparent;animation:metal 1.7s ease-out both}
+.signature em,#studioLine,#splashLine{font:700 clamp(10px,1.28cqw,22px)/1.2 Space,sans-serif;letter-spacing:.28em}
+#studioLine{color:#eee8d9;letter-spacing:.12em;text-transform:none}
+.signature em{color:#d9ac68;font-size:clamp(9px,1cqw,15px);margin-top:1.5cqh}
+#flyover{position:absolute;top:0;left:0;width:100%;height:34cqw;animation:flypast 2.92s 1.05s cubic-bezier(.38,.05,.62,.55) both}
+.filmTitle{display:flex;flex-direction:column;align-items:center;position:relative;top:6cqh;animation:titleIn 2.45s 2.2s cubic-bezier(.12,.81,.2,1) both}
+.filmTitle b{font:700 min(21cqw,33cqh)/1 Barlow,sans-serif;letter-spacing:-.036em;color:#fff7df;transform:skew(-7deg);text-shadow:0 5px 18px #0006}
+.filmTitle b i{font-style:normal}
+#splashTail{color:var(--gold)}
+#splashLine{display:flex;align-items:center;gap:2cqw;font-size:min(2cqw,3.6cqh);margin-top:1.35cqh}
+#splashLine::before,#splashLine::after{content:'';width:8cqw;height:2px;background:linear-gradient(90deg,transparent,#ffbe45);animation:lineIn 900ms 2.68s both}
+#splashLine::after{rotate:180deg}
+#intro small{position:absolute;bottom:max(5.2cqh,var(--safe-bottom));right:max(4cqw,var(--px));display:flex;gap:.65em;align-items:center;color:#fff;font:700 clamp(11px,1.12cqw,18px) Space,sans-serif;letter-spacing:.12em}
+#intro small svg{width:1em}
+#intro .playhead{position:absolute;height:3px;inset:auto 0 0;background:linear-gradient(90deg,#99531a,#ffd275);transform-origin:left;animation:lineIn 4.8s linear both}
+@keyframes plate{0%,24%{opacity:0;transform:scale(1.22)}47%{opacity:1}100%{opacity:1;transform:scale(1.01)}}
+@keyframes exitFilm{0%,89%{opacity:1}100%{opacity:0}}
+@keyframes glow{0%,27%,92%{opacity:0}49%{opacity:1}}
+@keyframes trace{0%{stroke-dashoffset:310;fill:#f2b45100}52%{stroke-dashoffset:0;fill:#f2b45100}100%{stroke-dashoffset:0;fill:#ffc452}}
+@keyframes signature{0%{opacity:0;transform:scale(.92)}23%,72%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
+@keyframes metal{0%{background-position:100%}100%{background-position:0%}}
+@keyframes flypast{0%{opacity:0;transform:translate(-61%,-4%)}14%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(83%,-22%)}}
+@keyframes titleIn{0%{opacity:0;transform:scale(1.38) translateY(6%)}38%{opacity:1}100%{transform:scale(.98)}}
+@keyframes lineIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#motionControls{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+#motionControls button{font:700 clamp(15px,1.5cqw,21px)/1 Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:9px 14px;min-height:38px}
+#motionControls button[aria-pressed=true]{background:#513d18;border-color:#ffc14a;color:#ffdc93}
+#motionToggle::before{content:'';width:9px;height:9px;border-radius:50%;background:#97a0a5}
+#motionToggle[aria-pressed=true]::before{background:var(--gold);box-shadow:0 0 9px #ffbe4499}
+#replayIntro:disabled{opacity:.43}
+#installApp{color:var(--gold)}
+#trainingStatus::after,#waiting::before{content:'';display:block;height:3px;width:100%;margin:10px auto;background:linear-gradient(90deg,transparent,#ffb638,#ffe7aa,transparent) no-repeat;background-size:45% 100%;animation:searchLine 1.3s ease-in-out infinite}
+#training:not(.preparing) #trainingStatus::after{display:none}
+@keyframes searchLine{0%{background-position:-90%}100%{background-position:190%}}
+#stage:not(.still) #surface button:not(#intro){transition:scale .14s ease,color .16s ease,background-color .18s ease,border-color .18s ease}
+#stage:not(.still) :is(#lobby,#shade,#inventory) button:not(:disabled):active{scale:.955}
+#stage:not(.still) :is(#shade,#inventory,#areaOptions,#watch,#landing,#ground,#practiceFlag,#flash,#note,#pickup,#calls,#revive,#earthPreview):not([hidden]){animation:fadeUp .21s ease-out}
+#stage:not(.still) :is(.option,#pieces label,#players>div,#rank,#kstat,#dstat,#tstat,#score .primary){animation:riseItem .29s ease-out both}
+#stage:not(.still) :is(.option,#pieces label):nth-child(2){animation-delay:.04s}
+#stage:not(.still) :is(.option,#pieces label):nth-child(3){animation-delay:.08s}
+#stage:not(.still) #rank{animation:rankIn .51s cubic-bezier(.21,.89,.27,1.28) both}
+#stage:not(.still) #map.big{animation:zoomMap .18s ease-out}
+#stage:not(.still) #lobby:not([inert]) #play::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 33%,#fff8ce82 48%,transparent 63%);pointer-events:none;animation:sunSweep 6s ease-in-out infinite}
+#play{position:relative;overflow:hidden}
+@keyframes fadeUp{from{opacity:.1}to{opacity:1}}
+@keyframes riseItem{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes rankIn{from{opacity:0;scale:.73}to{opacity:1;scale:1}}
+@keyframes zoomMap{from{opacity:.3;scale:.86}to{opacity:1;scale:1}}
+@keyframes sunSweep{0%,68%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
+#stage.still #surface *,#stage.still #surface *::after,#stage.still #surface *::before{animation:none!important;transition:none!important}

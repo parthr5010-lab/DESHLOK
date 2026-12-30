@@ -7,5 +7,27 @@
   "display": "fullscreen",
   "background_color": "#081d29",
   "theme_color": "#081d29",
-  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+  "icons": [
+    {
+      "src": "launcher-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "launcher-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "description": "Battle Royale across India. Fly in, choose your landing and survive the last circle.",
+  "categories": [
+    "games",
+    "entertainment"
+  ]
 }

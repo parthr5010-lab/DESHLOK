@@ -67,15 +67,6 @@ function setup(prefs,apply){
  $('studio').lastElementChild.textContent=brand.developer;
  $('subtitle').textContent=brand.subtitle;
  $('byline').textContent=[brand.name,brand.local,brand.tagline,brand.developer,brand.origin,brand.identity].join(' · ');
- const intro=$('intro');
- intro.querySelector('strong').textContent=brand.developer+' Presents';
- intro.querySelector('span').textContent=brand.studio;
- const skip=()=>{intro.hidden=true};
- try{
-  if(!sessionStorage.getItem('deshlok.intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   sessionStorage.setItem('deshlok.intro','1');intro.hidden=false;intro.onclick=skip;setTimeout(skip,1800);
-  }
- }catch{}
  for(const b of document.querySelectorAll('#homeLights button'))b.onclick=()=>{
   prefs.lighting=b.dataset.light;labels();apply();
  };
@@ -108,7 +99,7 @@ function setup(prefs,apply){
   ensure(row.id).then(g=>{
    if(turn!==ticket)return;
    pending={arena:row.id,map:g.eco==='dry'?2:0};
-   draw(ctx,g,640);
+   draw(ctx,g,640);D.motion.mapLoaded();
    ctx.strokeStyle='#f7eabc42';ctx.lineWidth=1;
    for(let i=0;i<=640;i+=160){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,640);ctx.moveTo(0,i);ctx.lineTo(640,i);ctx.stroke()}
    ctx.strokeStyle='#ffc83d';ctx.lineWidth=4;ctx.beginPath();ctx.arc(320,320,13,0,Math.PI*2);ctx.stroke();

@@ -311,5 +311,5 @@ function actors(mesh,g,c,now){
  if(me===g.me&&me.alive)hands(m,me,c,now);
  return m;
 }
-Object.assign(D,{actors,lootColor});
+Object.assign(D,{actors,lootColor,aircraft});
 })(globalThis.Drop);

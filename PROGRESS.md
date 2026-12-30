@@ -63,6 +63,14 @@ Node checks cover the presets, adaptive bounds, camera transitions, fists, all t
 - State and district filters open inside the landscape stage. Preview loads are guarded against stale completions. Done saves a ready selection and Close discards the preview. Viewport changes update the stage, camera and touch layout together.
 - Verification included the Node suite across 79 sectors, character attributes, camera centring, pose isolation, protocol clients and training. Chrome checks covered the desktop wardrobe, switching Surat and Ahmedabad, cancelling a search, and a training jump through touchdown at 844 × 390, rotated 390 × 844 and 720 × 320. These were browser viewports. Physical Android hardware and multi-device real-player sessions remain unverified.
 
+## Streets and character animation · v17
+
+- Replaced the repeated balcony on mapped buildings with a 16-tile original texture atlas. Bay widths, floor counts, finish and plain wall sections vary. Interior walls, floors, ceilings and door-sized trim replace exterior wallpaper, long floating beams and solid shadow strips. The façades are reconstructed, not street-level surveys.
+- Wall collision now follows each angled footprint. The lintel blocks the camera and shots above the doorway. Landing and roadside placement avoid roofs. Practice bots use a bounded local search to get around blocked paths. Complex dead ends can still require another route.
+- The shared character rig has separate walk and run phases, heel and toe roll, planted support, hip shift, arm swing, facial contours and cloth folds. Packs and secondary weapons follow the torso. Clothes has Walk and Run previews. The player profile and save keys are unchanged.
+- Touch Auto limits the initial render target and adapts faster. Lean rendering reduces unscoped scenery range while keeping cover beyond actor visibility. A repeatable comparison sampled the first of each 15th of the safe-road list at eye height on Atal Bridge, Kankaria, SG Highway and Maninagar. The 60 lean GPU meshes totalled 550,184 triangles versus 904,518 on v16. This is a geometry comparison, not a device FPS benchmark.
+- All 12 Node suites passed, including 79 sectors, door and wall collision, a bot detour, gear, training, simulated 4v4, and Worker assets. Mesa linked both shader programs with and without derivatives. Browser checks covered day and night building samples, wardrobe controls, 1366 × 768 and 844 × 390 layouts, rotation to 390 × 844, and a Hard training jump through touchdown with fists. Chrome used software rendering and displayed 10–13 FPS during the training sample. Physical Galaxy A35 performance and hardware WebGL remain unverified.
+
 ## Open work
 
 1. Improve shoulder, facial and hand deformation, equipment contact and collision. The procedural rig still needs more detailed skinning, expression control and motion capture for photorealism.

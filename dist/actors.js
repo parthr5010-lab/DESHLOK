@@ -103,7 +103,7 @@ function motion(a,now){
  let p=poses.get(a);
  if(!p||p.air!==a.air||now<p.time||now-p.time>.35){
   const view=Object.create(a);
-  Object.assign(view,{sideStep:0,travel:1,move:a.move,duck:a.duck||0,stride:a.stride});
+  Object.assign(view,{sideStep:0,travel:1,move:a.move,run:clamp((a.move-.49)*2.4,0,1),duck:a.duck||0,stride:a.stride});
   p={view,time:now,x:a.x,z:a.z,air:a.air};poses.set(a,p);
  }
  const v=p.view,dt=now-p.time;
@@ -116,7 +116,11 @@ function motion(a,now){
   }
   v.move+=(a.move-v.move)*blend;
   v.duck+=((a.duck||0)-(v.duck||0))*blend;
-  v.stride+=Math.abs(a.stride-v.stride)>4?a.stride-v.stride:(a.stride-v.stride)*(1-Math.exp(-dt*30));
+  const pace=clamp(d/dt,0,10),run=clamp((v.move-.49)*2.4,0,1);
+  v.run+=(run-v.run)*blend;
+  // Use local cadence even when a replicated stride counter jumps or wraps.
+  const speed=clamp(.7*v.move*6+.3*pace,0,9.4);
+  v.stride+=dt*clamp(speed*2.44,4.85,14.2)*clamp(v.move*6,0,1);
   p.x=a.x;p.z=a.z;p.time=now;
  }
  return v;
@@ -145,15 +149,6 @@ function person(m,a,game,cam){
    }else if(gun===3)m.beam(rail(.58,-.089),rail(.89,-.089),.106,0xa57548);
    else m.beam(rail(.29,.094),rail(.53,.094),.079,0x4a5d65,.061);
    m.box(.27,1.251+dy+lift*.44,.469,gun===4?.186:.073,gun===1?.28:.18,gun===4?.218:.102,0x202630);
-   if(mine&&!far&&a.slots.length>1){
-    m.set(a.x,a.y+dy,a.z,a.yaw);
-    m.beam([-.19,.91,-.515],[.21,1.56,-.528],.092,0x192732,.111);
-    m.sleeve([.177,1.49,-.526],[.21+(L-.76)*.52,1.56+(L-.76)*.75,-.534],.033,.024,0x23292d);
-    m.beam([.076,1.29,-.516],[.212,1.44,-.51],.075,0x393c35,.072);
-    m.beam([-.165,.94,-.517],[-.212,.96,-.517],.098,0x141d24,.099);
-    m.beam([-.13,1,-.528],[.068,1.31,-.532],.107,finish,.068);
-    m.set(a.x,a.y,a.z,a.yaw);
-   }
    if(a.fire>(a.human?D.weapons[gun].delay-.057:.073)){
     m.taper(.27,y+lift*L-.086,L+.04,.133,.017,.19,0xffc434,6);
     m.box(.27,y+lift*L,L+.1,.075,.076,.18,0xffefab);

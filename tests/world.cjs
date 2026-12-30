@@ -27,7 +27,7 @@ for(const [n,row] of Battlefields.entries()){
  check();
  g.mark([0,0]);g.exit();
  for(let j=0;j<9000&&g.me.air;j++)g.descend(g.me,1/60);
- assert(!g.me.air&&g.map.open(g.me.x,g.me.z,.39)&&!g.map.wetAt(g.me.x,g.me.z),row.id);
+ assert(!g.me.air&&!g.map.roofAt(g.me.x,g.me.z)&&g.map.open(g.me.x,g.me.z,.39)&&!g.map.wetAt(g.me.x,g.me.z),row.id);
  check();
  g.setLighting('night');check();
  if(n<4)console.log(row.id,g.map.homes.length,g.map.streets.length,g.map.safe.length);

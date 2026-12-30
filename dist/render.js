@@ -208,9 +208,24 @@ function createGpu(gl){
    vec3 base=skin<.5?vec3(.627,.384,.259):skin<1.5?vec3(.776,.518,.337):vec3(.467,.275,.204);
    vec3 face=texture2D(atlas,vec2((albedo.r+female)*.5,albedo.g)).rgb;
    color=mix(base,face*(skin<.5?.86:skin<1.5?1.:.68),albedo.b);
-   color*=.88+.19*max(0.,dot(N,normalize(vec3(-.38,.72,.6))));
+   vec3 key=normalize(vec3(-.38,.72,.6));
+   color*=.83+.23*max(0.,dot(N,key));
+   color+=vec3(.084,.062,.044)*pow(max(0.,dot(N,normalize(key+V))),22.)*albedo.b;
   }
   bool road=material==1.,paint=material==3.,chrome=material==4.;
+  if(material>=64.&&material<80.){
+   float tile=material-64.;
+   vec2 grid=albedo.rg*63.75,cell=floor(grid),uv=fract(grid);
+   float pattern=mod(cell.x+3.*cell.y+tile,7.);
+   if(tile<12.&&tile!=8.&&pattern==5.&&cell.x>0.)
+    tile=tile==2.?13.:(tile==1.||tile==10.?14.:(tile==7.?15.:12.));
+   if(mod(cell.x+cell.y,2.)>.5)uv.x=1.-uv.x;
+   vec2 origin=vec2(mod(tile,4.),floor(tile/4.));
+   color=texture2D(signage,(origin+.026+.948*uv)*.25).rgb*albedo.b;
+   color*=.79+.21*smoothstep(0.,.82,pos.y);
+   if(tile<12.&&pattern<2.&&uv.y>.23&&uv.y<.72&&uv.x>.29&&uv.x<.71)
+    color+=night*vec3(.84,.48,.19)*(1.-smoothstep(.19,.44,color.r));
+  }
   if(material>=11.&&material<=13.){
    vec2 uv=fract(vec2(abs(N.x)>.52?pos.z:pos.x,-pos.y)/vec2(material==12.?7.:9.,material==13.?3.3:6.5))*.492+.004;
    uv+=vec2(material==12.?.5:0.,material==13.?.5:0.);
@@ -345,6 +360,20 @@ function createGpu(gl){
   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  };
  atlasImage.src='textures.webp';
+ // Unit two is shared with legacy signs. Start with a neutral texel while decoding.
+ const facades=gl.createTexture();
+ function bindWalls(){
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,facades);
+ }
+ bindWalls();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,blank);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ const buildings=new Image();
+ buildings.onload=()=>{
+  if(gl.isContextLost())return;
+  bindWalls();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,buildings);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ };
+ buildings.src='facades.webp';
  // Static scenery and dynamic characters use unit seven on separate passes.
  // This leaves the WebGL 1 sampler budget unchanged on mobile.
  let faces=null;
@@ -401,6 +430,7 @@ function createGpu(gl){
    gl.uniform1f(u.night,c.dark??Number(c.night));gl.uniform1i(u.environment,3);
   }
   use(U);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,world.indian?facades:textures[2]);
   gl.uniform3f(U.eye,c.x,c.y,c.z);gl.uniform3f(U.mist,(c.fog>>16)/255,((c.fog>>8)&255)/255,(c.fog&255)/255);
   gl.uniform1f(U.alt,c.alt);gl.uniform1i(U.field,6);gl.uniform1i(U.atlas,7);gl.uniform1i(U.asphalt,0);gl.uniform1i(U.wall,1);gl.uniform1i(U.signage,2);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
@@ -439,7 +469,7 @@ function createGpu(gl){
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
  };
 }
-let cpuAtlas,atlasPending;
+let cpuAtlas,atlasPending,cpuWalls;
 function loadAtlas(){
  if(atlasPending||typeof Image==='undefined')return;
  atlasPending=new Image();atlasPending.onload=()=>{
@@ -448,9 +478,16 @@ function loadAtlas(){
   cpuAtlas=new Uint32Array(ctx.getImageData(0,0,1024,1024).data.buffer);
  };
  atlasPending.src='textures.webp';
+ const walls=new Image();
+ walls.onload=()=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
+  const ctx=canvas.getContext('2d');ctx.drawImage(walls,0,0,1024,1024);
+  cpuWalls=new Uint32Array(ctx.getImageData(0,0,1024,1024).data.buffer);
+ };
+ walls.src='facades.webp';
 }
 class Scanline{
- constructor(canvas){loadAtlas();this.canvas=canvas;this.ctx=canvas.getContext('2d');this.near=.08;}
+ constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.near=.08;}
  resize(w,h){
    this.w=w;this.h=h;this.image=this.ctx.createImageData(w,h);
    this.color=new Uint32Array(this.image.data.buffer);this.depth=new Float32Array(w*h)
@@ -507,12 +544,13 @@ class Scanline{
     if((y0>h*z0&&y1>h*z1&&y2>h*z2)||(y0<-h*z0&&y1<-h*z1&&y2<-h*z2))continue;
     const mat=words[i+3]>>>24;
     let col=words[i+3]&0xffffff;
-    if(dark>0&&mat!==5&&mat!==6&&mat!==10){
+    if((mat<64||mat>=80)&&dark>0&&mat!==5&&mat!==6&&mat!==10){
       const tint=m.terrain?mix(tone(col,.51),0x563617,.33):mix(tone(col,.92),0x905521,.12);
       col=mix(col,tint,dark);
     }
     col|=0xff000000;
-    if(mat===14&&m.faceSample){
+    if(mat>=64&&mat<80){col=(col&0xffffff)|(mat<<24)}
+    else if(mat===14&&m.faceSample){
       col=(col&0xffffff)|(244<<24);
     }else if(mat>=32&&mat<48&&m.skinSamples?.[mat-32]){
       col=(col&0xffffff)|((170+mat-32)<<24);
@@ -544,6 +582,20 @@ class Scanline{
     const d=1/dep[i],u=(x-w*.5)/f,X=c.x+(ax+u*c.rx)*d,Z=c.z+(az+u*c.rz)*d;
     const haze=clamp((d-32)*range,0,tag===239?.82:.97);
     let n=0,contrast=1;
+    if(tag>=64&&tag<80){
+      const panel=this.panels?.[b&0xffffff],dark=c.dark??Number(c.night);
+      b=0x99acbb;
+      if(cpuWalls&&panel){
+       const U=(X-panel.x)*panel.u+(Z-panel.z)*panel.v,V=(panel.hi-c.y-ay*d)*panel.sy;
+       const col=Math.floor(U),row=Math.floor(V);
+       let tile=tag-64;
+       if(tile<12&&tile!==8&&(col+row*3+tile)%7===5&&col>0)tile=tile===2?13:tile===1||tile===10?14:tile===7?15:12;
+       const sx=(tile%4)*256+6+Math.floor(((col+row)&1?1-U+col:U-col)*243);
+       const sy=(tile>>2)*256+6+Math.floor((V-row)*243);
+       b=cpuWalls[sy*1024+sx]&0xffffff;
+       n=panel.shade*(1-dark*.58)-1;
+      }
+    }
     if(tag>=170&&tag<186&&model.skinSamples?.[tag-170]){
       const skin=model.skinSamples[tag-170](X,c.y+ay*d,Z);
       pix[i]=pack(tone(skin,1-.32*(c.dark??Number(c.night))));continue;
@@ -598,7 +650,7 @@ class Scanline{
     const m=new Mesh(256);
     for(let i=0;i<world.count;i+=12){
      const k=world.words[i+3]>>>24;
-     if(k!==2&&k!==5&&k!==6&&k!==10)continue;
+     if(k!==2&&k!==5&&k!==6&&k!==10&&(k<64||k>=80))continue;
      if(m.count+12>m.words.length){
        const a=new Uint32Array(m.words.length*2);a.set(m.words);m.words=a;m.data=new Float32Array(a.buffer);
      }
@@ -610,7 +662,10 @@ class Scanline{
   const r=this.reflection||(this.reflection=new Scanline(document.createElement('canvas')));
   if(r.w!==W||r.h!==H)r.resize(W,H);
   r.color.fill(0);r.depth.fill(0);
-  r.draw({...c,y:.046-c.y,uy:-c.uy,fy:-c.fy},this.facades);
+  const reflected={...c,y:.046-c.y,uy:-c.uy,fy:-c.fy};
+  r.panels=world.panels;
+  r.draw(reflected,this.facades);
+  if(r.panels)r.materials(reflected,this.facades);
   const pix=this.color,buf=r.color;
   for(let i=0;i<pix.length;i++){
     const b=pix[i];
@@ -629,10 +684,12 @@ class Scanline{
   }
  }
  render(c,a,b){
+  if(a.terrain)loadAtlas();
+  this.panels=a.panels;
   this.wet=c.reflect!==false&&c.night&&c.alt<42;
   this.color.fill(0);this.depth.fill(0);this.draw(c,a);this.draw(c,b);this.materials(c,b);
   if(this.wet)this.rainMirror(c,a);
-  else if(this.last){this.last=this.facades=null}
+  else if(this.last){this.last=this.facades=null;this.reflection.panels=null}
   this.ctx.putImageData(this.image,0,0);
  }
 }
@@ -649,9 +706,10 @@ function graphics(p={}){
 }
 class Surface{
  constructor(canvas){
+   this.mobileAuto=!!globalThis.matchMedia?.('(pointer:coarse)').matches||globalThis.navigator?.maxTouchPoints>1;
    let gpu;
    try{
-    const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,powerPreference:'high-performance'});
+    const gl=canvas.getContext('webgl',{alpha:true,antialias:!this.mobileAuto,depth:true,powerPreference:'high-performance'});
     if(gl)gpu=createGpu(gl);
    }catch(e){console.warn('Graphics fallback',String(e));const alt=canvas.cloneNode(false);canvas.replaceWith(alt);canvas=alt;}
    this.canvas=canvas;this.gpu=gpu;this.ratio=1;this.frames=0;this.window=0;
@@ -660,11 +718,19 @@ class Surface{
  }
  configure(config){
   const p=this.settings=graphics(config);
+  if(this.cpu&&p.detail==='auto'){
+   p.ratio=.74;
+  }else if(this.mobileAuto&&p.detail==='auto'){
+   p.pixels=825000;
+   if(p.auto)p.ratio=.9;
+  }
   this.ratio=p.ratio;this.fps=0;this.frames=0;this.window=0;
   if(this.width)this.size(this.width,this.height);
  }
  camera(c){
   const p=this.settings;
+  c.mobileAuto=this.mobileAuto&&p.detail==='auto';
+  c.scoped=c.scoped||c.view<.9;
   c.lean=p.detail==='low'||p.auto&&this.ratio<.67;
   c.reflect=p.reflect&&!(p.detail==='auto'&&c.lean);
   c.fine=p.detail==='ultra';
@@ -674,7 +740,7 @@ class Surface{
  adapt(dt){
   if(dt<=0||dt>.28)return;
   this.frames++;this.window+=dt;
-  if(this.window<1.5)return;
+  if(this.window<(this.mobileAuto?1.1:1.5))return;
   this.fps=Math.round(this.frames/this.window);
   const p=this.settings;
   const low=p.frameCap===30?25:40,high=p.frameCap===30?29:55;

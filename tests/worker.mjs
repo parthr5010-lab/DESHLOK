@@ -9,6 +9,9 @@ for(const [,file]of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js|svg|webmanife
  const r=await call('/'+file);
  assert(r.ok&&Buffer.from(await r.arrayBuffer()).equals(readFileSync('dist/'+file)),file);
 }
+const facade=await call('/facades.webp');
+assert.equal(facade.headers.get('Content-Type'),'image/webp');
+assert(Buffer.from(await facade.arrayBuffer()).equals(readFileSync('dist/facades.webp')));
 assert.equal((await call('/server/index.js')).status,404);
 assert.equal((await call('/.openai/hosting.json')).status,404);
 assert.equal((await call('/api/room')).status,405);

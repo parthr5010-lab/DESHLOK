@@ -61,7 +61,10 @@ function skull(m,c,p,dy,detail,time,hit,helmet,close,pose,diving){
   return pt;
  }
  function bind(t,a,offset){
-  const q=cos(a),u=sin(a),jaw=clamp(.7+t*1.22,.7,1);
+  const q=cos(a),u=sin(a);
+  const jaw=clamp((female?.635:.74)+t*(female?1.28:1.15),.63,1);
+  const temple=1-.041*Math.exp(-((t-.576)**2)*87);
+  const mandible=(female?.004:.009)*Math.exp(-((t-.192)**2)*100)*Math.abs(u);
   const r=Math.sqrt(Math.max(0,1-(2*t-1)**2));
   const cheek=.012*Math.exp(-((t-.44)**2)*37);
   const cap=clamp((t-hairline(q,u))*18,0,1)*(c.hair===0?.002:.007);
@@ -70,11 +73,11 @@ function skull(m,c,p,dy,detail,time,hit,helmet,close,pose,diving){
   const socket=.006*Math.exp(-((Math.abs(u)-.37)**2)*50-((t-.47)**2)*270);
   const mouth=.008*Math.exp(-((t-.191)**2)*127-u*u*8);
   const ridge=.005*Math.exp(-((Math.abs(u)-.37)**2)*28-((t-.565)**2)*340);
-  const cheekbone=.004*Math.exp(-((Math.abs(u)-.59)**2)*31-((t-.378)**2)*110);
+  const cheekbone=(female?.007:.005)*Math.exp(-((Math.abs(u)-.59)**2)*31-((t-.378)**2)*110);
   const chin=.019*Math.exp(-((t-.075)**2)*56);
   const z=r*q*(q>0?.092+cheek:.122)+Math.max(0,q)*(bridge+tip+mouth+chin+ridge+cheekbone-socket+.012*(1-t));
   const pad=(cap+offset)*Math.min(1,3*r);
-  return [(rx*r*jaw+pad)*u,(t-.5)*(faceHeight+2*(cap+offset)),z+.021+pad*q,Math.max(0,q)*mouth*.25,q];
+  return [(rx*r*jaw*temple+mandible+pad)*u,(t-.5)*(faceHeight+2*(cap+offset)),z+.021+pad*q,Math.max(0,q)*mouth*.25,q];
  }
  function dye(t,x,q,uv=false){
   if(!uv&&t>hairline(q,clamp(x/rx,-1,1)))return tone(cr,.86+.25*t+.085*sin(x*4251+t*15));
@@ -103,7 +106,9 @@ function skull(m,c,p,dy,detail,time,hit,helmet,close,pose,diving){
    col=mix(p.skin,tone(sample,[.86,1,.68][c.face]),weight);
    if(lash>0)col=mix(col,0x2e1a12,lash);
   }
-  return tone(col,.71+.28*q+.115*x/rx+.08*t);
+  const jawShadow=.11*clamp((.23-t)*6,0,1);
+  const highlight=.055*clamp(1-Math.abs(t-.37)*11,0,1)*Math.abs(x/rx);
+  return tone(col,.71+.28*q+.115*x/rx+.08*t-jawShadow+highlight);
  }
  const rows=close?50:detail===2?34:detail===1?15:7,cols=close?76:detail===2?52:detail===1?24:10;
  const gpuFace=!!(detail===1&&pixels&&m.skinUV);
@@ -182,7 +187,7 @@ function skull(m,c,p,dy,detail,time,hit,helmet,close,pose,diving){
     if(c.hair===1)v[1]+=(.01+.011*q-.005*u)*sin(t*PI);
     strip.push(v);
     if(!prev||!j)continue;
-    const shine=.78+.18*q+.22*sin(ii*83)+.58*Math.exp(-((t-.51-.09*u)**2)*39);
+    const shine=.84+.16*q+.26*sin(ii*83)+.81*Math.exp(-((t-.51-.09*u)**2)*39);
     m.quad(prev[j-1],strip[j-1],v,prev[j],tone(cr,shine));
    }
    prev=strip;
@@ -253,7 +258,7 @@ function limb(m,A,B,C,radii,cloth,lower,n,folds){
   const row=[],col=t<=1?cloth:lower;
   for(let h=0;h<n;h++){
    const [a,l]=circle[h],dx=a*axis[0]+l*i,dy=a*axis[1]+l*j,dz=a*axis[2]+l*k;
-   const crease=folds&&t>.66&&t<1.93?.048*sin(t*43+2*l)*(.82+.34*a):0;
+   const crease=t>.66&&t<1.93&&(cloth===lower||t<=1||folds)?(folds?.048:.031)*sin(t*43+2*l)*(.82+.34*a):0;
    const R=r*(1+crease);
    row.push([p[0]+(q[0]-p[0])*f+dx*R,p[1]+(q[1]-p[1])*f+dy*R,p[2]+(q[2]-p[2])*f+dz*R*1.045]);
    if(prev&&h)m.quad(prev[h-1],prev[h],row[h],row[h-1],tone(col,.85+.17*dx+.19*dy+.12*dz+crease*2.2));
@@ -269,7 +274,7 @@ function torso(m,dy,s,p,n,high,cloth){
  let prev;
  for(const [y,w,d] of rings){
   const row=circles(n).map(([u,v])=>{
-   const f=high?.0038*cos(y*98+u*4+v*3):0;
+   const f=(high?.0044:.0033)*cos(y*98+u*4+v*3)-.006*Math.exp(-u*u*56)*Math.max(0,-v);
    return [u*(w*s+f),y+dy+f*.65,v*(d+f)*(.98+.065*v)];
   });
   if(prev)for(let j=0;j<n;j++){
@@ -287,41 +292,76 @@ function torso(m,dy,s,p,n,high,cloth){
   }
  }
 }
+// A planted foot travels back at constant speed, then recovers with a bent knee.
+// The shorter running stance leaves a flight interval between support feet.
+function footfall(phase,side,run){
+ const t=((phase/(2*PI)+(side<0?.5:0))%1+1)%1,stance=.61-.245*run;
+ const u=clamp(t/stance,0,1),v=clamp((t-stance)/(1-stance),0,1);
+ const swing=sin(PI*v),roll=clamp((u-.74)/.26,0,1);
+ const stride=(1-2*u+2*v*v*(3-2*v))*(.292+.055*run)-.093*run*swing*swing;
+ const lift=swing*swing*(.123+.185*run)*(1+.36*run*cos(PI*v));
+ const pitch=(.145-.051*run)*Math.max(0,1-4*u)-(.29+.31*run)*roll*(1-v)
+  -(.19+.4*run)*swing*swing+(.145-.051*run)*v*v*v;
+ return {stride,lift,pitch};
+}
+function rollSole(m,start,x,y,z,pitch){
+ const v=m.data,c=cos(pitch),s=sin(pitch),raise=Math.max(0,-.103*(1-c)+(s<0?-.193:.097)*s);
+ const X=m.x+x*m.c+z*m.s,Z=m.z+z*m.c-x*m.s;
+ for(let i=start;i<m.count;i+=4){
+  const h=v[i+1]-m.y-y,d=(v[i]-X)*m.s+(v[i+2]-Z)*m.c,delta=d*(c-1)-h*s;
+  v[i]+=m.s*delta;v[i+1]+=h*(c-1)+d*s+raise;v[i+2]+=m.c*delta;
+ }
+}
 // The wardrobe and the live match use this same articulated mesh.
 function body(m,a,c,detail,time,close=false){
  const p=colors(c),d=a.duck||0,s=1-.103*c.gender,fire=a.fire||0;
  const diving=a.air===2,fall=a.air===1,armed=a.wep>=0,down=a.down>0;
- const gait=a.move*(a.air||down?0:1),walk=sin(a.stride)*gait;
+ const gait=a.air||down?0:clamp(a.move*2.24,0,1);
+ const run=clamp(a.run??(a.move-.49)*2.4,0,1)*(1-d)*gait;
+ const walk=cos(a.stride-.32-run*.55)*gait,weight=sin(a.stride-.27)*gait;
  const sidestep=a.sideStep||0,forward=a.travel??1,airborne=!a.air&&a.y>0?clamp(a.y*3,0,1):0;
  const cycle=time+a.i*.479,flutter=sin(cycle*5.8);
  const reload=armed&&a.reloading?sin(PI*clamp(a.reloading/D.weapons[a.wep].reload,0,1)):0;
  const recoil=armed?clamp((a.fire||0)/D.weapons[a.wep].delay,0,1)**5:0;
  const hit=clamp((a.hit||0)/.13,0,1),start=m.count,oldMat=m.mat||0;
  const idle=sin(time*1.72+a.i*.77),twist=walk*(armed?.039:.155)+.018*idle-.084*hit;
- const lean=(armed?.026:.105)*gait+.096*d-.13*hit+(down?.23:0)+.038*airborne;
+ const lean=(armed?.017:.05)*gait+run*(armed?.014:.114)+.096*d-.13*hit+(down?.23:0)+.038*airborne;
  m.mat=15;
- const breathing=.006*sin(time*2.8+a.i),dy=-d*.404+breathing-.025*Math.abs(walk)-(down?.32:0)-.022*hit;
+ const breathing=.006*sin(time*2.8+a.i),dy=-d*.404+breathing-(.017+.021*run)*cos(2*a.stride-1.31)*gait-.017*gait-(down?.32:0)-.022*hit;
  const n=detail===2?20:detail?10:5,trim=c.outfit===2?0xb49252:0x363d41;
  const joint=(v,w,r,R,col)=>m.sleeve(v,w,r,R,col,n);
  const ring=(y,r,R,h,col,depth=.7)=>m.taper(0,y+dy,0,r,R,h,col,n,depth);
  for(const k of [-1,1]){
-  const swing=Math.max(0,k*cos(a.stride))*gait;
-  const hip=[k*.093,.884+dy,k*walk*.031];
+  const step=footfall(a.stride,k,run),stride=step.stride*gait*(1-.31*d)*(1-airborne);
+  const sway=.021*weight*(1-.45*run);
+  const hip=[k*.093+sway,.884+dy+.012*k*weight,k*walk*.039];
   const ankle=diving?[k*(.283+.028*flutter),.192+.032*k*flutter,-.244]:[
-   k*(.113+d*.045-.021*gait)+walk*k*sidestep*.075,
-   .103+swing*swing*(.129+.034*gait)+(fall?.079+.027*k*flutter:0)+airborne*(k>0?.163:.065),
-   walk*k*forward*.284-k*.079*sidestep*gait-d*.04-(fall?.24:0)+airborne*k*.148];
+   k*(.113+d*.045-.025*gait+.039*Math.abs(sidestep)*gait)+clamp(stride*sidestep*.54,-.066,.066),
+   .103+step.lift*gait*(1-.38*d)+(fall?.079+.027*k*flutter:0)+airborne*(k>0?.163:.065),
+   stride*forward-k*.079*sidestep*gait-d*.04-(fall?.24:0)+airborne*k*.148];
   const knee=solve(hip,ankle,.411,.402,[k*.13+sidestep*.21,0,1]);
   if(detail)limb(m,hip,knee,ankle,[.103,.101,.077,.082,.053],p.leg,tone(p.leg,.95),n,detail===2);
   else{joint(hip,knee,.103,.074,p.leg);joint(knee,ankle,.081,.049,p.leg)}
   joint(ankle,ankle.map((x,i)=>.63*x+.37*knee[i]),.062,.073,p.boot);
-  const [x,y,z]=ankle;
+  const [x,y,z]=ankle,sole=m.count;
   m.taper(x,y-.09,z+.048,.074,.064,.061,p.boot,n,1.94);
   if(detail){
    m.taper(x,y-.031,z+.032,.064,.057,.04,tone(p.boot,1.1),n,1.59);
    m.taper(x,y+.002,z+.004,.058,.06,.051,p.boot,n,1.1);
   }
   m.taper(x,y-.103,z+.048,.077,.076,.029,0x1d2022,n,1.88);
+   if(detail===2){m.taper(x,y+.097,z,.076,.074,.022,tone(p.boot,1.4),n);
+    for(let idx=0;idx<6;idx++)m.box(x,y-.101,z+idx*.043-.063,.125,.012,.03,0x161617);
+   }
+   if(detail===2)for(let j=0;j<4;j++)for(const side of [-1,1]){
+    m.beam([x-.032*side,y+j*.022-.009,z+.071],[x+.032*side,y+j*.022+.012,z+.073],.005,tone(p.boot,1.94));
+   }
+  if(gait)rollSole(m,sole,x,y,z,step.pitch*gait*forward);
+  if(detail===1&&!a.air&&!airborne&&!a.y&&step.lift*gait<.057){
+   m.mat=0;
+   m.oval(x,.041,z+.033,.087,.164,0x363430,10);
+   m.mat=15;
+  }
   if(detail){
    const mid=hip.map((x,i)=>(x+knee[i])*.5);
    // Curved gussets and flap follow the local thigh, even while crouching.
@@ -336,12 +376,7 @@ function body(m,a,c,detail,time,close=false){
      for(const ofs of [-.027,.012])m.box(knee[0],knee[1]+ofs,knee[2]+.117,.068,.006,.006,tone(trim,1.18));
     }
    }
-   if(detail===2){m.taper(x,y+.097,z,.076,.074,.022,tone(p.boot,1.4),n);
-    for(let idx=0;idx<6;idx++)m.box(x,y-.101,z+idx*.043-.063,.125,.012,.03,0x161617);
-   }
-   if(detail===2)for(let j=0;j<4;j++)for(const side of [-1,1]){
-    m.beam([x-.032*side,y+j*.022-.009,z+.071],[x+.032*side,y+j*.022+.012,z+.073],.005,tone(p.boot,1.94));
-   }
+
   }
  }
  ring(.795,.172,.192,.131,p.leg,.69);
@@ -420,9 +455,38 @@ function body(m,a,c,detail,time,close=false){
 
  if(a.bag>0){
   const col=[0,0x745745,0x555746,0x42493f][a.bag];
-  m.taper(0,1+dy,-.201,.159,.194,.31+.04*a.bag,col,n,.57);
-  m.box(0,1.17+dy,-.291,.261,.19,.076,tone(col,1.19));
-  for(const k of [-1,1])m.box(.112*k,1.25+dy,-.315,.028,.306,.028,0x292e25);
+  const bottom=.998+dy,ht=.308+.039*a.bag,web=0x292e27;
+  m.taper(0,bottom,-.193,.139,.18,.059,col,n,.56);
+  m.taper(0,bottom+.059,-.193,.18,.172,ht-.106,tone(col,1.09),n,.56);
+  m.taper(0,bottom+ht-.047,-.193,.172,.132,.047,col,n,.56);
+  if(detail){
+   m.taper(0,bottom+.045,-.27,.128,.144,.137,tone(col,1.16),n,.43);
+   m.taper(0,bottom+.171,-.277,.15,.14,.041,tone(col,.91),n,.45);
+   for(const k of [-1,1]){
+    const x=.096*k;
+    m.beam([x,bottom+.025,-.323],[x,bottom+.228,-.327],.021,web,.018);
+    m.box(x,bottom+.14,-.338,.03,.042,.013,0x161a19);
+    m.beam([x,bottom+.216,-.317],[x,bottom+ht,-.253],.021,web,.018);
+    m.beam([x,bottom+ht,-.225],[k*.134,1.454+dy,-.056],.044,web,.025);
+    m.beam([k*.134,1.454+dy,-.056],[k*.137,1.42+dy,.115],.044,web,.025);
+   }
+   for(let i=0;i<2;i++)m.box(0,bottom+.27+i*.038,-.295,.253,.016,.012,web);
+  }
+ }
+ // Keep the spare attached to the back, using its own length instead of the active gun.
+ if(detail&&armed&&a.slots?.length>1){
+  const id=a.slots.find(i=>i!==a.wep),gun=D.weapons[id]?.base??id;
+  if(gun!=null){
+   const reach=[.97,.78,1.1,.96,.91,1.16][gun]||.94,z=a.bag?-.376:-.188;
+   const rail=(t,w=0)=>[-.237+t*.49+w*.87,.803+dy+t*.872-w*.49,z];
+   m.beam(rail(.01),rail(.21),.052,0x2b3134,.081);
+   m.beam(rail(.18),rail(.61),.065,0x20282c,.087);
+   m.beam(rail(.45),rail(.651),.069,0x41453e,.068);
+   m.sleeve(rail(.62),rail(reach),.022,.015,0x212326,7);
+   m.beam(rail(.35,.018),rail(.305,.132),.044,0x303738,.061);
+   m.beam(rail(.21,-.067),rail(.41,-.067),.037,0x1d2328,.036);
+   m.beam(rail(.025,-.052),rail(.025,.052),.061,0x191c1d,.022);
+  }
  }
  const lift=clamp(a.pitch*.62,-.46,.42)+recoil*.077-reload*.24;
  for(const k of [-1,1]){
@@ -431,7 +495,7 @@ function body(m,a,c,detail,time,close=false){
   const hand=diving?[k*.70,1.481+.065*k*flutter,-.164+.031*k*flutter]:
   fall?[k*.41,1.799+.024*k*flutter,.14]:down?[k*.217,.14,.345]:
   armed?[k>0?.249:.217,1.31+dy+lift*(k>0?.24:.58)-(k<0?.084*reload:0),(k>0?.263:.47-.16*reload)-.032*recoil]:
-  [k*(.275-.172*strike+.01*a.move),dy+.855+.111*Math.abs(walk)+.514*strike+.155*airborne,.044-k*walk*.246+strike*.445];
+  [k*(.275-.172*strike+.012*gait),dy+.855+.106*Math.abs(walk)+.514*strike+.155*airborne+run*(.175-.089*k*walk),.044+.166*run-k*walk*(.238+.053*run)+strike*.445];
   const elbow=solve(joint0,hand,.303,.267,[k*.66,-.84,-.61]);
   if(detail){
    const [x,y,z]=joint0;
@@ -482,5 +546,5 @@ function body(m,a,c,detail,time,close=false){
  m.set(x,y,z,yaw);m.mat=oldMat;
  return {lift,dy};
 }
-Object.assign(D,{Wardrobe:{get portrait(){return pixels?portrait:null},styles,clean,defaults,uniform,colors,body,solve}});
+Object.assign(D,{Wardrobe:{get portrait(){return pixels?portrait:null},styles,clean,defaults,uniform,colors,body,solve,footfall}});
 })(globalThis.Drop);

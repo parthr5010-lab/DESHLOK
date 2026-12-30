@@ -76,7 +76,9 @@ function makeMap(map,g){
   if(s.name.length>26||Math.max(Math.abs(s.cx),Math.abs(s.cz))>850||map.places.some(([,x,z])=>len(x-s.cx,z-s.cz)<415))continue;
   map.places.push([s.name,s.cx,s.cz]);
  }
- // Match collision to the OSM perimeter. Short sections approximate diagonal walls.
+ // Roof queries include the centre of large sealed footprints, even far from an edge.
+ const roofs=new Map();
+ map.roofAt=(x,z)=>roofs.get(map.cell(x,z))?.find(h=>inside(h.p,x,z));
  for(const [height,p]of g.b){
   let x=0,z=0;
   for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}
@@ -84,6 +86,18 @@ function makeMap(map,g){
   const h=clamp(height||3.25*(1+Math.floor(rand()**2*(g.eco==='metro'?9:g.eco==='dry'?3:5))),2.9,108);
   const home={x,z,h,p,style:rand(),n:map.homes.length,edges:[]};
   map.homes.push(home);
+  let lft=x,rgt=x,lo=z,hi=z,area=0;
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   lft=Math.min(lft,p[i]);rgt=Math.max(rgt,p[i]);lo=Math.min(lo,p[i+1]);hi=Math.max(hi,p[i+1]);
+   area+=p[j]*p[i+1]-p[j+1]*p[i];
+  }
+  home.winding=area<0?-1:1;
+  home.radius=len(Math.max(x-lft,rgt-x),Math.max(z-lo,hi-z));
+  for(let i=Math.floor(lft/64);i<=Math.floor(rgt/64);i++)for(let j=Math.floor(lo/64);j<=Math.floor(hi/64);j++){
+   const key=i*8192+j;
+   if(!roofs.has(key))roofs.set(key,[]);
+   roofs.get(key).push(home);
+  }
   let doorway=-1,best=7;
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
    const u=p[j],v=p[j+1],dx=p[i]-u,dz=p[i+1]-v,l=len(dx,dz);
@@ -94,20 +108,21 @@ function makeMap(map,g){
   for(const [i,e]of home.edges.entries()){
    const {x,z,dx,dz,l}=e,door=i===doorway&&home.style<.56&&l>7;
    e.door=door;
-   const wall=(a,b)=>{
-    const k=Math.min(48,Math.max(1,Math.ceil(Math.min(Math.abs(dx),Math.abs(dz))*(b-a)/1.8)));
-    for(let j=0;j<k;j++){
-     const t=a+(j+.5)*(b-a)/k;
-     const w=.24+Math.abs(dx)*(b-a)/k,d=.24+Math.abs(dz)*(b-a)/k;
-     const cx=x+dx*t,cz=z+dz*t;
-     map.index({kind:'wall',x:cx,z:cz,w,d,h,l:cx-w/2,r:cx+w/2,b:cz-d/2,t:cz+d/2});
-    }
+   // Broad phase uses the projected bounds. Narrow phase works in the wall's own axes.
+   const wall=(a,b,base=0)=>{
+    const t=(a+b)*.5,half=l*(b-a)*.5,ax=dx/l,az=dz/l;
+    const w=2*(Math.abs(ax)*half+Math.abs(az)*.12),d=2*(Math.abs(az)*half+Math.abs(ax)*.12);
+    const cx=x+dx*t,cz=z+dz*t;
+    map.index({kind:'wall',x:cx,z:cz,w,d,h,base,ax,az,half,l:cx-w/2,r:cx+w/2,b:cz-d/2,t:cz+d/2});
    };
-   if(door){wall(0,.5-1.65/l);wall(.5+1.65/l,1)}else wall(0,1);
+   if(door){
+    home.entry=e;e.a=.5-1.65/l;e.b=1-e.a;
+    wall(0,e.a);wall(e.b,1);wall(e.a,e.b,2.55);
+   }else wall(0,1);
   }
  }
  // Keep the standing area clear of mapped walls. These props are gameplay dressing.
- const viable=(x,z,d)=>map.open(x,z,d)&&!map.wetAt(x,z);
+ const viable=(x,z,d)=>map.open(x,z,d)&&!map.wetAt(x,z)&&!map.roofAt(x,z);
  for(let j=samples.length-1;j>0;j--){let k=Math.floor(rand()*(j+1));[samples[j],samples[k]]=[samples[k],samples[j]]}
  let n=0;
  for(const s of samples){

@@ -78,3 +78,15 @@ for(const gender of [0,1])for(const hair of [0,1,2]){
  assert(height[0]<1&&height[1]>1.55&&height[2]>1.65);
 }
 console.log('GPU face attributes, separate scanline textures, flight, parachute and landing rigs passed');
+const strideFrames=run=>Array.from({length:120},(_,i)=>M.footfall(i*Math.PI/60,1,run));
+const walkCycle=strideFrames(0),runCycle=strideFrames(1);
+assert(walkCycle.filter(x=>!x.lift).length>60&&runCycle.filter(x=>!x.lift).length<60);
+assert(Math.max(...runCycle.map(x=>x.lift))>2*Math.max(...walkCycle.map(x=>x.lift)));
+for(let j=0;j<120;j++){
+ const other=M.footfall(j*Math.PI/60,-1,0);
+ assert(Math.abs(other.stride-walkCycle[(j+60)%120].stride)<1e-6);
+ assert(!(other.lift>.0001&&walkCycle[j].lift>.0001));
+}
+const rig={wep:0,move:1,bag:3,slots:[0,2],run:1};
+assert(model({},rig,1).n>model({},{...rig,slots:[0]},1).n);
+console.log('Alternating planted feet, sprint recovery and secondary gear passed');

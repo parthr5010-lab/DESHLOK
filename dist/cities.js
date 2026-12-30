@@ -103,9 +103,62 @@ function tree(m,x,z,h,eco){
   }
  }
 }
+// The atlas contains reconstructed details. OSM provides footprints, not facade photos.
+function architecture(h,eco){
+ const styles=h.h>=16?[8,1,10,8,9,1]:eco==='dry'?[0,4,11,2,5,6,0]:eco==='coast'?[3,6,11,1,10,5,7]:[0,1,2,3,4,5,6,7,9,10,11];
+ const tile=styles[Math.floor(h.style*styles.length)];
+ return [tile,tile===2?13:tile===1||tile===10?14:tile===7||tile===8||tile===9?15:12];
+}
+// Store bay and floor coordinates in the existing colour stream. No second vertex buffer.
+function facade(m,h,e,finish,blank,close,detail){
+ const {x,z,dx,dz,l,door,a,b}=e,y=h.h,shade=Math.round(181+44*Math.abs(dx/l)+h.style*27);
+ const nx=h.winding*dz/l,nz=-h.winding*dx/l;
+ const at=(t,H,r=0)=>[x+t*dx+nx*r,H,z+t*dz+nz*r];
+ function part(i,j,lo,hi,tile){
+  const w=l*(j-i),ht=hi-lo;
+  if(w<1.65||ht<2.4)tile=blank;
+  const bays=clamp(Math.round(w/(tile===8?5.6:tile===10?4.8:3.9)),1,63);
+  const rows=clamp(Math.round(ht/3.3),1,63);
+  m.mat=64+tile;
+  if(m.panels){
+   // The software path reconstructs interpolated UVs after the depth test.
+   const n=m.panels.push({x:x+dx*i,z:z+dz*i,u:dx*bays/(l*w),v:dz*bays/(l*w),hi,sy:rows/ht,shade:shade/255})-1;
+   m.quad(at(i,lo),at(j,lo),at(j,hi),at(i,hi),((n&255)<<16)|(n&0xff00)|(n>>16));
+  }else{
+   const v=(t,H,U,V)=>m.add(x+t*dx,H,z+t*dz,(shade<<16)|(V<<10)|(U<<2));
+   v(i,lo,0,rows);v(j,lo,bays,rows);v(j,hi,bays,0);
+   v(j,hi,bays,0);v(i,hi,0,0);v(i,lo,0,rows);
+  }
+  if(close&&h.entry&&lo<3){
+   const top=Math.min(hi,3.13);
+   m.mat=2;
+   const inner=(u,v,c)=>m.quad(at(i,u,-.105),at(j,u,-.105),at(j,v,-.105),at(i,v,-.105),c);
+   if(lo<.8)inner(lo,.8,0x7e968e);
+   inner(Math.max(.8,lo),top,0xe0d5be);
+  }
+ }
+ if(door){
+  const floor=y<5.65?y:3.3;
+  part(0,a,-.1,floor,finish);part(b,1,-.1,floor,finish);
+  part(a,b,2.55,floor,blank);
+  if(y>floor)part(0,1,floor,y,finish);
+  if(close){
+   m.mat=2;
+   for(const t of [a,b])m.quad(at(t,0,.02),at(t,2.55,.02),at(t,2.55,-.13),at(t,0,-.13),0x675343);
+   m.quad(at(a,2.55,.035),at(b,2.55,.035),at(b,2.55,-.14),at(a,2.55,-.14),0xb29573);
+   m.mat=0;
+   m.beam(at(a,2.64,.16),at(b,2.64,.16),.56,h.n%2?0x556f68:0xa37852,.15);
+   for(const t of [a,b])m.beam(at(t,.01),at(t,2.55),.15,0x5f4735,.15);
+  }
+ }else part(0,1,-.1,y,finish);
+ if(detail&&l>2.7){
+  m.mat=2;
+  m.quad(at(0,y-.16,.016),at(1,y-.16,.016),at(1,y,.016),at(0,y,.016),0xe6dac6);
+ }
+}
 function landscape(map,cam,gpu){
  const g=map.geo,night=map.night,m=new Mesh(24000),high=cam.y>165,mid=cam.y>42;
- const cx=Math.round(cam.x/96)*96,cz=Math.round(cam.z/96)*96,L=mid?820:cam.fine?660:gpu?545:385;
+ const cx=Math.round(cam.x/96)*96,cz=Math.round(cam.z/96)*96,L=mid?820:cam.fine?660:cam.scoped?605:cam.lean?375:cam.mobileAuto?450:gpu?545:385;
  const near=(x,z,k=0)=>high||Math.abs(x-cx)<L+k&&Math.abs(z-cz)<L+k;
  const [earth,water]=D.India.palettes[g.eco];
  m.terrain=true;m.mat=7;
@@ -152,38 +205,21 @@ function landscape(map,cam,gpu){
    }
   }
  }
+ m.indian=true;
+ if(!gpu)m.panels=[];
  for(const h of map.homes){
-  const {x,z,p,edges,style}=h,y=h.h;if(!near(x,z,85))continue;
-  const range=len(cx-x,cz-z),close=!mid&&range<103;
-  const paint=(g.eco==='coast'?[0xc69e76,0xe2d7c1,0xd9ae4d]:g.eco==='dry'?[0xefbc83,0xe1a372,0xc99868]:[0xbaa385,0xd1cbc0,0x94a6a7])[h.n%3];
-  m.mat=0;
-  if(!mid&&range<(cam.lean?81:165)){
-   for(const e of edges){
-    const a=[e.x,.022,e.z],b=[e.x+e.dx,.022,e.z+e.dz],l=Math.min(y,18)*.45;
-    m.quad(a,b,[b[0]-l,.021,b[2]-l*.6],[a[0]-l,.021,a[2]-l*.6],tone(earth,.63))
-   }
+  const {x,z,p,edges,style,radius}=h,y=h.h;
+  if(!near(x,z,radius))continue;
+  const range=len(cx-x,cz-z)-radius,close=!mid&&range<100;
+  const [finish,blank]=architecture(h,g.eco);
+  m.mat=2;
+  polygon(m,p,y,tone(0xbeb3a6,.8+style*.23));
+  if(close&&h.entry){
+   polygon(m,p,.034,0x998f80);
+   if(y>3.13)polygon(m,p,3.12,0xc7beac);
   }
-  polygon(m,p,y,tone(paint,.84+style*.23));
-  for(const e of edges){
-   const {x,z,dx,dz,l,door}=e;
-   const wall=(a,b,lo,hi,c)=>{
-    const u=x+dx*a,v=z+dz*a,t=x+dx*b,r=z+dz*b;
-    m.quad([u,lo,v],[t,lo,r],[t,hi,r],[u,hi,v],c);
-   };
-   m.mat=mid?0:y>17&&style>.33?12:11;
-   const c=tone(paint,.78+.23*Math.abs(dx/l));
-   if(door&&close){
-    wall(0,.5-1.65/l,-.1,2.55,c);wall(.5+1.65/l,1,-.1,2.55,c);wall(0,1,2.55,y,c);
-    m.mat=0;m.beam([x,2.65,z],[x+dx,2.65,z+dz],.19,0x9d5638,.65);
-   }else wall(0,1,-.1,y,c);
-   if(close&&l>2.7&&(!cam.lean||range<76)){
-    m.mat=0;m.beam([x,y,z],[x+dx,y,z+dz],.25,0xd1c5ae,.38);
-    if(night&&h.n%3&&y>4){
-     m.mat=5;m.beam([x+.31*dx,3.55,z+.31*dz],[x+.57*dx,3.55,z+.57*dz],.23,0xffbb61,.72);
-    }
-   }
-  }
-  if(close&&!cam.lean&&style<.5){
+  for(const e of edges)facade(m,h,e,finish,blank,close,close&&(!cam.lean||range<76));
+  if(close&&!cam.lean&&style<.5&&D.India.inside(p,x,z)){
    m.mat=0;m.taper(x,y,z,.83,.8,1.14,0x262e34,10);m.taper(x,y+1.14,z,.8,.42,.13,0x39414a,10);
   }
  }

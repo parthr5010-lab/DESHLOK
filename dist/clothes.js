@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),{styles,clean}=D.Wardrobe;
 const labels={gender:'Character',face:'Face',hair:'Hairstyle',shirt:'Shirt',jacket:'Jacket',outfit:'Outfit',pants:'Pants',boots:'Shoes',gloves:'Gloves',accessory:'Accessory'};
 function dresser(prefs,save){
- let current,angle=Math.PI,zoom=false,renderer,frame,drag,turning=true,tick=0,walking=false,weight=0,phase=0;
+ let current,angle=Math.PI,zoom=false,renderer,frame,drag,turning=true,tick=0,walking=0,run=0,weight=0,phase=0;
  const canvas=$('model'),list=$('pieces'),mesh=new D.Mesh(20000),stage=new D.Mesh(256);
  stage.taper(0,-.056,0,.625,.619,.051,0x283338,48);
  stage.taper(0,-.077,0,.638,.635,.022,0xad753b,48);
@@ -13,22 +13,28 @@ function dresser(prefs,save){
   frame=requestAnimationFrame(render);
   const elapsed=Math.min(.15,(t-tick)/1000);
   if(elapsed<((turning||drag||walking||weight>.005) ? .039 : .065))return;tick=t;
-  weight+=(Number(walking)-weight)*(1-Math.exp(-elapsed*11));
-  phase+=elapsed*weight*6.3;
+  weight+=(Number(!!walking)-weight)*(1-Math.exp(-elapsed*11));
+  run+=(Number(walking===2)-run)*(1-Math.exp(-elapsed*9));
+  phase+=elapsed*weight*(6.3+6.9*run);
   if(turning&&!drag)angle+=elapsed*.37;
   const scale=Math.min(1.75,620/canvas.clientWidth,860/canvas.clientHeight);
   const width=Math.round(canvas.clientWidth*scale),height=Math.round(canvas.clientHeight*scale);
   if(width<2||height<2)return;
   if(!renderer)renderer=new D.Scanline(canvas);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;renderer.resize(width,height)}
-  const user={i:0,x:0,y:0,z:0,duck:0,air:0,stride:phase,move:weight,yaw:angle,pitch:0,wep:-1,armor:0,bag:0};
+  const user={i:0,x:0,y:0,z:0,duck:0,air:0,stride:phase,move:weight,run,yaw:angle,pitch:0,wep:-1,armor:0,bag:0};
   mesh.reset().set(0,0,0,angle);D.Wardrobe.body(mesh,user,current,2,t/1000,zoom);
   const cam=D.setCamera({x:0,y:zoom?1.569:.91,z:zoom?-.67:-2.31,fx:0,fy:0,fz:1,rx:1,rz:0,ux:0,uy:1,uz:0,view:.79,alt:0,studio:true,night:false,dark:0,fog:0x32414a},width,height);
   renderer.render(cam,stage,mesh);
  }
  function spin(on){turning=on;$('rotateModel').setAttribute('aria-pressed',String(on))}
- function walk(on){walking=on;$('walkModel').setAttribute('aria-pressed',String(on))}
- $('walkModel').onclick=()=>walk(!walking);
+ function walk(mode){
+  walking=mode;
+  $('walkModel').setAttribute('aria-pressed',String(mode===1));
+  $('runModel').setAttribute('aria-pressed',String(mode===2));
+ }
+ $('walkModel').onclick=()=>walk(walking===1?0:1);
+ $('runModel').onclick=()=>walk(walking===2?0:2);
  $('rotateModel').onclick=()=>spin(!turning);
  $('zoomModel').onclick=()=>{zoom=!zoom;angle=Math.PI;spin(false);$('zoomModel').setAttribute('aria-pressed',String(zoom))};
  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);spin(false)};
@@ -42,7 +48,7 @@ function dresser(prefs,save){
  $('resetModel').onclick=()=>{current=clean();sync();walk(false);angle=Math.PI};
  return {
   open(){
-   current=clean(prefs.appearance);list.replaceChildren();angle=Math.PI;zoom=false;weight=phase=0;walk(false);spin(true);$('zoomModel').setAttribute('aria-pressed','false');
+   current=clean(prefs.appearance);list.replaceChildren();angle=Math.PI;zoom=false;weight=run=phase=0;walk(false);spin(true);$('zoomModel').setAttribute('aria-pressed','false');
    for(const [key,options] of Object.entries(styles)){
     const row=document.createElement('label'),s=document.createElement('select');
     row.textContent=D.locale.t(labels[key]);s.name=key;options.forEach((label,i)=>s.add(new Option(D.locale.t(label),i)));

@@ -33,7 +33,7 @@ function plan(g,a,brain,l){
   brain.cover=false;
   if(a.hp<58||a.reloading){
    for(const o of map.within(a.x-11,a.z-11,a.x+11,a.z+11)){
-    if(o.h<1.2||dist(a,o)>10)continue;
+    if(o.base||o.h<1.2||dist(a,o)>10)continue;
     const t=atan(o.x-enemy.x,o.z-enemy.z);
     const p={x:o.x+sin(t)*(o.w*.5+1.68),z:o.z+cos(t)*(o.d*.5+1.68),y:0};
     if(map.open(p.x,p.z,.55)&&!map.clear(p,enemy)){brain.goal=p;brain.cover=true;break}
@@ -85,6 +85,60 @@ function wheel(g,a,b,dt){
  g.drive(dt,{x:b.steer||0,z:Math.abs(yaw)>1?.32:range<38?.43:.76});
  if(a.ride<0){b.timer=0;b.car=null;b.retry=g.skyTime+10}
 }
+// Local, bounded A*. Validate the shoulders too, so a clear centre ray cannot
+// steer a bot through a narrow crack. Only training calls this code.
+function passage(map,a,b){
+ const dx=b.x-a.x,dz=b.z-a.z,d=len(dx,dz);
+ if(!d)return true;
+ for(const w of [0,-.41,.41]){
+  if(map.cast(a.x+w*dz/d,1,a.z-w*dx/d,dx,0,dz,1)<.9999)return false;
+ }
+ return true;
+}
+const width=45,total=width**2,mid=total>>1;
+const cost=new Float32Array(total),parent=new Int16Array(total),state=new Uint8Array(total);
+const rank=new Float32Array(total),queue=new Int16Array(total);
+function detour(map,a,b){
+ const px=i=>a.x+i%width-22,pz=i=>a.z+Math.floor(i/width)-22;
+ const metric=i=>len(px(i)-b.x,pz(i)-b.z);
+ state.fill(0);queue[0]=mid;cost[mid]=0;rank[mid]=metric(mid);state[mid]=1;
+ let size=1,best=mid,bestD=rank[mid];
+ for(let iter=0;iter<215&&size;iter++){
+  let k=0;
+  for(let j=1;j<size;j++)if(rank[queue[j]]<rank[queue[k]])k=j;
+  const i=queue[k],here={x:px(i),z:pz(i)},d=metric(i);
+  queue[k]=queue[--size];state[i]=2;
+  if(d<bestD){bestD=d;best=i}
+  if(d<25&&passage(map,here,b)){best=i;break}
+  if(i<width||i>=total-width||! (i%width)||i%width===width-1)continue;
+  for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+   const j=i+u+v*width,g=cost[i]+(u*v?Math.SQRT2:1);
+   if(state[j]===2||state[j]===1&&cost[j]<=g)continue;
+   if(!map.open(px(j),pz(j),.43)||!passage(map,here,{x:px(j),z:pz(j)}))continue;
+   if(!state[j])queue[size++]=j;
+   cost[j]=g;parent[j]=i;rank[j]=g+1.23*metric(j);state[j]=1;
+  }
+ }
+ const route=[];
+ for(let i=best;i!==mid;i=parent[i])route.push({x:px(i),z:pz(i)});
+ return route;
+}
+function waypoint(map,a,b,target,dt){
+ b.check=(b.check||0)-dt;
+ if(b.destination!==target){b.destination=target;b.route=null;b.check=0}
+ if(b.check<=0){
+  const d=dist(a,target),f=Math.min(1,13/(d||1));
+  const ahead={x:a.x+(target.x-a.x)*f,z:a.z+(target.z-a.z)*f};
+  if(passage(map,a,ahead))b.route=null;
+  else if(!b.route?.length||b.stuck>.22)b.route=detour(map,a,target);
+  b.check=b.route?.length ? .41 : .17+a.i*.007;
+ }
+ const path=b.route;
+ if(!path?.length)return target;
+ while(path.length>1&&passage(map,a,path[path.length-2]))path.pop();
+ if(dist(a,path[path.length-1])<.23){path.pop();b.check=0}
+ return path[path.length-1]||target;
+}
 function bot(g,a,dt){
  const brain=a.brain,l=levels[g.difficulty];
  if(a.air){
@@ -104,22 +158,23 @@ function bot(g,a,dt){
  }
  const target=brain.car||brain.goal||g.zone,e=brain.enemy;
  const canSee=e&&sight(g,a,e,l.range)&&!a.healing;
- const focus=canSee?e:target;
+ const next=waypoint(g.map,a,brain,target,dt);
+ const focus=canSee?e:next;
  const bearing=atan(focus.x-a.x,focus.z-a.z)+(canSee?brain.error:0);
  const turn=angle(bearing-a.yaw);
  a.yaw=angle(a.yaw+clamp(turn,-dt*l.turn,dt*l.turn));
  a.pitch=canSee?clamp(atan(e.y+1.13-a.y-1.83,dist(a,e)+3)+brain.error*.32,-.55,.48):-.05;
  const fire=canSee&&Math.abs(turn)<.125&&brain.wait<=0&&dist(a,e)<g.gun.range;
  if(fire&&a.wep>=0&&!a.loaded[a.wep])g.reload();
- const path=atan(target.x-a.x,target.z-a.z);
+ const path=atan(next.x-a.x,next.z-a.z);
  let move=path;
- if(brain.stuck>.35||!g.map.open(a.x+sin(path)*1.36,a.z+cos(path)*1.36,.5)){
+ if(brain.stuck>.35||next===target&&!g.map.open(a.x+sin(path)*1.36,a.z+cos(path)*1.36,.5)){
   for(const rot of [1,-1,1.56,-1.56,2.42,-2.42,3.14]){
    const t=path+rot*a.side;
    if(g.map.open(a.x+sin(t)*1.76,a.z+cos(t)*1.76,.56)){move=t;break}
   }
  }
- const speed=dist(a,target)<1.7?0:canSee?.62:1;
+ const speed=next===target&&dist(a,target)<1.7?0:canSee?.62:1;
  const x=a.x,z=a.z;
  a.crouch=!!brain.cover&&dist(a,target)<3;
  g.drive(dt,{x:sin(move-a.yaw)*speed,z:cos(move-a.yaw)*speed,fire,sprint:!canSee&&a.danger>0});

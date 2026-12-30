@@ -10,7 +10,12 @@ function rng(seed) {
  return next;
 }
 const dist=(a,b)=>len(a.x-b.x,a.z-b.z);
-function boxRange(o,x,z){return len(Math.max(Math.abs(x-o.x)-o.w/2,0),Math.max(Math.abs(z-o.z)-o.d/2,0))}
+function boxRange(o,x,z){
+ if(o.half){
+  const dx=x-o.x,dz=z-o.z;
+  return len(Math.max(Math.abs(dx*o.ax+dz*o.az)-o.half,0),Math.max(Math.abs(dz*o.ax-dx*o.az)-.12,0));
+ }
+ return len(Math.max(Math.abs(x-o.x)-o.w/2,0),Math.max(Math.abs(z-o.z)-o.d/2,0))}
 const blendRGB=(a,b,t)=>t<=0?a:t>=1?b:(((a>>16)*(1-t)+(b>>16)*t)<<16)|((((a>>8)&255)*(1-t)+((b>>8)&255)*t)<<8)|((a&255)*(1-t)+(b&255)*t);
 const maps=[
  {name:'Copper Bay',hint:'Coastal village',sub:'Open roads and short flanks',color:'#ffb739',sky:['#285d91','#569bc8','#b5d6df','#f5e4c5'],fog:0xc7d4d5},
@@ -106,7 +111,7 @@ class Island{
    for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const list=this.cells.get(i*8192+j);if(list)result.push(...list)}
    return result;
  }
- outside(x,z,margin){return !this.buildings.some(h=>Math.abs(x-h.x)<h.w/2+margin&&Math.abs(z-h.z)<h.d/2+margin)}
+ outside(x,z,margin){return !this.roofAt?.(x,z)&&!this.buildings.some(h=>Math.abs(x-h.x)<h.w/2+margin&&Math.abs(z-h.z)<h.d/2+margin)}
  near(x,z,margin,avoidHouse=true){
    x=clamp(x,2-this.edge,this.edge-2);z=clamp(z,2-this.edge,this.edge-2);
    if(this.geo&&this.wetAt(x,z)&&this.safe.length){
@@ -115,7 +120,7 @@ class Island{
     for(const s of this.bridges){
      const t=clamp(((x-s.x)*s.dx+(z-s.z)*s.dz)/(s.l*s.l),0,1);
      const p={x:s.x+t*s.dx,z:s.z+t*s.dz};
-     if(this.open(p.x,p.z,margin))cand.push(p)
+     if(this.open(p.x,p.z,margin)&&this.outside(p.x,p.z,margin))cand.push(p)
     }
     if(cand.length)return {...cand.reduce((a,b)=>len(a.x-x,a.z-z)<len(b.x-x,b.z-z)?a:b)};
    }
@@ -131,7 +136,7 @@ class Island{
    this.index(box);this.blocks.push(box);this.props.push(box);return box;
  }
  prop(kind,x,z,w,d,h,c,roof){this.props.push({kind,x,z,w,d,h,c,roof})}
- open(x,z,margin,skip){return Math.max(Math.abs(x),Math.abs(z))<this.edge-margin&&this.within(x-margin,z-margin,x+margin,z+margin).every(o=>o===skip||boxRange(o,x,z)>margin)}
+ open(x,z,margin,skip){return Math.max(Math.abs(x),Math.abs(z))<this.edge-margin&&this.within(x-margin,z-margin,x+margin,z+margin).every(o=>o===skip||o.base>2||boxRange(o,x,z)>margin)}
  // Earliest obstruction on a 3D segment, including its height.
  cast(x,y,z,dx,dy,dz,range,impact,skip){
   const ix=1/(Math.abs(dx)<.000001?.000001:dx),iz=1/(Math.abs(dz)<.000001?.000001:dz);
@@ -144,6 +149,25 @@ class Island{
    const az=(o.b-z)*iz,bz=(o.t-z)*iz;
    a=Math.max(a,Math.min(az,bz));end=Math.min(end,Math.max(az,bz));
    if(a>end)continue;
+   if(o.half){
+    const u=x-o.x,v=z-o.z,along=u*o.ax+v*o.az,across=v*o.ax-u*o.az;
+    const du=dx*o.ax+dz*o.az,dv=dz*o.ax-dx*o.az;
+    if(Math.abs(du)<1e-8){if(Math.abs(along)>o.half)continue}
+    else{
+     const lo=(-o.half-along)/du,hi=(o.half-along)/du;
+     a=Math.max(a,Math.min(lo,hi));end=Math.min(end,Math.max(lo,hi));
+    }
+    if(Math.abs(dv)<1e-8){if(Math.abs(across)>.12)continue}
+    else{
+     const lo=(-.12-across)/dv,hi=(.12-across)/dv;
+     a=Math.max(a,Math.min(lo,hi));end=Math.min(end,Math.max(lo,hi));
+    }
+    if(a>end)continue;
+    if(o.base&&y+dy*a<o.base){
+     if(dy<=0||y+dy*end<o.base)continue;
+     a=(o.base-y)/dy;
+    }
+   }
    let at;
    if(y+a*dy<=o.h)at=a;
    else if(dy<0&&y+dy*end<o.h)at=(o.h-y)/dy;
@@ -160,6 +184,16 @@ class Island{
   let x=u.x+dx,z=u.z+dz;
   for(const o of this.within(x-r,z-r,x+r,z+r)){
    if(x<o.l-r||x>o.r+r||z<o.b-r||z>o.t+r||u.y>o.h+.01)continue;
+   if(o.half){
+    if(o.base)continue;
+    const u=x-o.x,v=z-o.z,A=u*o.ax+v*o.az,B=v*o.ax-u*o.az;
+    let a=A-clamp(A,-o.half,o.half),b=B-clamp(B,-.12,.12);
+    const d=len(a,b);
+    if(d>=r)continue;
+    if(d>.000001){a*=r/d-1;b*=r/d-1}
+    else b=(B<0?-1:1)*(.12+r)-B;
+    x+=a*o.ax-b*o.az;z+=a*o.az+b*o.ax;continue;
+   }
    const sx=clamp(x,o.l,o.r),sz=clamp(z,o.b,o.t),xx=x-sx,zz=z-sz;
    const sq=xx*xx+zz*zz;
    if(sq>=r*r)continue;

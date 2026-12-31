@@ -51,6 +51,18 @@ function minimap(g,t){
  if(g.started){
   c.beginPath();c.rect(0,0,512,512);c.arc(X(z.x),Z(z.z),scale*z.r*zoom,0,TAU,true);c.fillStyle='#0370d59a';c.fill('evenodd');
   arc(c,X(z.x),Z(z.z),z.r*scale*zoom,'#89faff',false,big?3:7);
+  const next=z.next;
+  if(next){
+   const x=X(next.x),y=Z(next.z),r=next.r*scale*zoom;
+   arc(c,x,y,r,'#061827ab',false,big?6:11);
+   arc(c,x,y,r,'#fffdf0',false,big?3:6);
+   if(dist(g.view,next)>next.r){
+    const v=g.view,f=next.r/dist(v,next);
+    c.save();c.setLineDash(big?[7,6]:[16,13]);
+    line(c,X(v.x),Z(v.z),x+(X(v.x)-x)*f,y+(Z(v.z)-y)*f,'#fffdf0',big?2:5);
+    c.restore();
+   }
+  }
  }
  if(m.air){
   c.save();c.setLineDash(big?[11,8]:[25,13]);
@@ -476,10 +488,21 @@ function status(g,dt){
   $('task').hidden=!g.healing&&!g.reloading&&!m.down&&!m.rescue;
   if(!$('task').hidden)label('task',m.down?tr('Knocked')+' · '+Math.ceil(m.down)+'s':m.rescue?tr('Revive')+' · '+m.rescue.toFixed(1)+'s':g.healing?tr(D.aid[m.supply].name)+' '+g.healing.toFixed(1)+tr('s'):tr('Reloading'));
  }
- $('zone').classList.toggle('danger',g.danger>0);
- const text=g.danger>0?Math.ceil(g.danger)+' '+tr('m'):landing?g.map.km+' × '+g.map.km+' km':tr(g.closing?'Move':'Zone')+' '+time(g.until);
- const s=$('zone').lastElementChild;if(s.textContent!==text)s.textContent=text;
- $('bearing').style.transform='rotate('+(atan(g.zone.x-m.x,g.zone.z-m.z)-m.yaw)+'rad)';
+ const ring=g.zone,goal=ring.next||ring,view=g.view,live=!!(g.started&&ring.round);
+ const danger=view.alive&&dist(view,ring)>ring.r;
+ const distance=Math.ceil(Math.max(0,dist(view,goal)-goal.r));
+ const zone=$('zone');
+ zone.classList.toggle('danger',danger);
+ zone.classList.toggle('closing',g.closing||!!ring.final||g.until<=10);
+ $('round').hidden=!live;
+ if(live)label('round',ring.round+'/4');
+ const text=live?time(g.until):landing?g.map.km+' × '+g.map.km+' km':tr(g.closing?'Move':'Zone')+' '+time(g.until);
+ const s=zone.lastElementChild;if(s.textContent!==text)s.textContent=text;
+ $('bearing').style.transform='rotate('+(atan(goal.x-view.x,goal.z-view.z)-view.yaw)+'rad)';
+ $('zoneRange').hidden=!live||!distance;
+ if(live&&distance)label('zoneRange',distance+' '+tr('m'));
+ $('mapCircle').hidden=!live;
+ if(big&&live)label('mapCircle',tr(ring.final?'Final circle':g.closing?'Zone closing':'Next zone')+' · '+ring.round+'/4 · '+time(g.until));
  noteTime-=dt;if(noteTime<=0)$('note').hidden=true;
  logs=logs.filter(l=>l.t>g.clock);label('feed',logs.map(l=>l.text.replace(/^The zone/,tr('The zone'))).join('\n'));
 }

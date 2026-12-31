@@ -23,7 +23,10 @@ const aid=[
  {id:'band',name:'Bandage',time:1.35,limit:75,heal:18,hot:'B'},
  {id:'boost',name:'Energy',time:1.1,limit:100,heal:0,hot:'V'}
 ];
-const names=['Aarav','Meera','Kabir','Diya','Arjun','Zoya','Vihaan','Ananya','Dev','Kavya','Ishaan','Riya','Krish','Nisha','Aditya','Simran'];
+const names=['Aarav','Meera','Kabir','Diya','Arjun','Zoya','Vihaan','Ananya','Dev','Kavya','Ishaan','Riya','Krish','Nisha','Aditya','Simran',
+ 'Jay','Harsh','Aisha','Rohan','Parth','Tara','Neel','Priya','Yash','Anika','Kunal','Aditi','Sahil','Ira','Om','Mahi',
+ 'Veer','Sana','Ishan','Jiya','Dhruv','Anjali','Manav','Avni','Raj','Sakshi','Nikhil','Asha','Ravi','Reva','Pranav','Khushi',
+ 'Rudra','Bhavya','Atharv','Suhani','Karan','Naina'];
 D.playerNames=names;
 const slot=(x,n=weapons.length)=>Number.isInteger(x)&&x>=0&&x<n?x:0;
 // A crate has one shared stock list. Its map index stays fixed through the round.
@@ -71,6 +74,48 @@ function soldier(p,i,g){
    wep:-1,slots:[],loaded:weapons.map(()=>0),reserve:weapons.map(()=>0),
    crouch:false,duck:0,plates:0,healing:0,supply:0,stock:[0,0,0],boost:0,reloading:0,lastFoot:0};
 }
+// Wait, then move to each smaller circle. All times use match seconds.
+const rounds=[
+ {wait:75,move:85,r:540}, {wait:50,move:60,r:245},
+ {wait:35,move:40,r:88}, {wait:20,move:30,r:14}
+];
+function circles(map,random){
+ const scale=map.km/2,init={x:0,z:0,r:map.edge*1.43,t:0};
+ const stages=[init];
+ let prev=init;
+ for(const [i,rule] of rounds.entries()){
+  const radius=rule.r*scale;
+  // Sample a dry road within the old ring. Reuse the previous dry centre
+  // when a small coastal circle has no other accessible candidate.
+  const limit=Math.min(prev.r-radius,map.edge-radius);
+  const heading=random()*TAU,distance=limit*(.32+.58*random());
+  const x=prev.x+sin(heading)*distance,z=prev.z+cos(heading)*distance;
+  let best=null,score=Infinity;
+  for(const p of map.safe||[]){
+   if(Math.abs(p.x)>map.edge-radius||Math.abs(p.z)>map.edge-radius||
+      (p.x-prev.x)**2+(p.z-prev.z)**2>(prev.r-radius)**2)continue;
+   const d=(x-p.x)**2+(z-p.z)**2;
+   if(d<score&&map.open(p.x,p.z,1.1)){score=d;best=p}
+  }
+  // Sparse roads can otherwise pin several rounds to exactly the same point.
+  if(i&&(!best||dist(best,prev)<4)){
+   for(let j=0;j<32;j++){
+    const t=heading+2.4*j,d=distance*(1-j/34);
+    const u=prev.x+sin(t)*d,v=prev.z+cos(t)*d;
+    if(Math.max(Math.abs(u),Math.abs(v))+radius<=map.edge&&map.open(u,v,1.1)
+       &&!map.wetAt?.(u,v)&&map.outside(u,v,1.1)){best={x:u,z:v};break}
+   }
+  }
+  if(!best)best=i&&map.geo?prev:map.near(x,z,1.1);
+  const t=prev.t+rule.wait;
+  stages.push({...prev,t});
+  prev={x:best.x,z:best.z,r:radius,t:t+rule.move*scale,round:i+1};
+  stages.push(prev);
+ }
+ // Give survivors a last stand inside a playable circle before sudden death.
+ stages.push({...prev,t:prev.t+18,final:true});
+ return stages;
+}
 // The scene, weather and room snapshots all use the same simulation clock.
 // Older builds saved a boolean. Preserve explicit Day even when saved as a string.
 const LIGHT_SECONDS=30;
@@ -86,7 +131,11 @@ class Match{
   const geo=geometry||D.India?.loaded.get(arena);
   if(arena&&(!geo||geo.id!==arena))throw Error('Missing sector data');
   this.teamSize=teamSize|| (squad?4:1);
-  if(arena&&(![1,2,4].includes(this.teamSize)||guns.length<2*this.teamSize||guns.length>16||guns.length%this.teamSize||me>=guns.length))throw Error('Incomplete human teams');
+  const localSquad=training===true&&this.teamSize===4&&me===0;
+  // The final pair makes exactly 50 opponents. Only local practice can
+  // exceed the network seat cap or include a partially filled squad.
+  if(localSquad)guns=Array(4+50).fill(0);
+  if(arena&&!localSquad&&(![1,2,4].includes(this.teamSize)||guns.length<2*this.teamSize||guns.length>16||guns.length%this.teamSize||me>=guns.length))throw Error('Incomplete human teams');
   this.map=template&&template.geo===geo?
    Object.assign(Object.create(Island.prototype),template,{spawn:template.spawn.slice(),pickups:template.pickups.map(p=>({...p})),night:this.lighting==='night'}):
    new Island(geo?(geo.eco==='dry'?2:0):slot(map,3),squad,geo?2:km,this.lighting==='night',geo);
@@ -94,14 +143,14 @@ class Match{
   this.training=training===true;
   this.difficulty=[0,1,2].includes(difficulty)?difficulty:1;
   this.looks=guns.map((_,i)=>D.Wardrobe?.clean(looks?.[i]||D.Wardrobe.uniform(i)));
-  this.map.spawn.length=guns.length;
+  this.map.spawn=Array.from({length:guns.length},(_,i)=>this.map.spawn[i]||{x:0,z:0});
   this.nextDrop=62;
   stockMap(this.map,rng(seed^77413));this.r=rng(seed);this.touch=touch;
   this.squad=this.teamSize>1;this.guns=guns;this.touches=touches;this.humans=this.training?1:guns.length;this.index=me;
   this.actors=this.map.spawn.map((p,i)=>soldier(p,i,this));this.me=this.actors[me];
   this.state='live';this.clock=0;this.skyTime=0;this.started=false;this.left=this.actors.length;
   this.events=[];this.traces=[];this.floating=[];
-  this.zone={x:0,z:0,r:this.map.edge*1.43};this.phase=1;this.until=44;this.closing=false;
+  this.zone={x:0,z:0,r:this.map.edge*1.43};this.phase=1;this.until=rounds[0].wait;this.closing=false;
   const f=this.flight;
   for(const a of this.actors)Object.assign(a,{x:f.x,y:f.y,z:f.z,yaw:f.yaw+.32,pitch:-.02});
  }
@@ -132,7 +181,9 @@ class Match{
  get gun(){return weapons[this.me.wep]||fists}
  get teams(){return new Set(this.actors.filter(a=>a.alive).map(a=>a.team)).size}
  with(i,fn){const prev=this.me;this.me=this.actors[i];try{return fn()}finally{this.me=prev}}
- event(type,data={},to=this.me.i){this.events.push({type,...data,to})}
+ event(type,data={},to=this.me.i){
+  if(!this.training||to===-1||to===this.index)this.events.push({type,...data,to});
+ }
  tell(text,detail=''){this.event('notice',{text,detail})}
  get flight(){
    const span=this.map.km===4?48:32,t=this.skyTime/span,leg=Math.floor(t),dir=leg%2?-1:1;
@@ -143,7 +194,10 @@ class Match{
    const a=this.me;
    if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1]))return;
    a.pin=this.map.near(p[0],p[1],1);
-   if(a.air&&a.air<3){a.target=a.pin;a.guide=true;a.yaw=atan(a.pin.x-a.x,a.pin.z-a.z)}
+   if(a.air&&a.air<3){
+    a.target=a.pin;a.guide=true;a.yaw=atan(a.pin.x-a.x,a.pin.z-a.z);
+    if(this.training&&this.squad&&a.human)D.dropTeam(this,a);
+   }
    this.event('voice',{line:1});
  }
  exit(){
@@ -166,17 +220,11 @@ class Match{
    this.event('exit');
    if(!this.started){
     this.started=true;
-    const t=a.target,edge=this.map.edge,scale=this.map.km/2;
-    const centre=this.map.geo?this.map.near(this.r()*720-360,this.r()*720-360,1.35):null;
-    const x=centre?centre.x-10:t.x*.70,z=centre?centre.z+12:t.z*.70;
-    const init=edge*1.43;
-    const first=scale===2?198:118;
-    this.zones=[[0,0,init,0],[0,0,init,44],[x,z,370*scale,first],[x,z,370*scale,first+20],
-      [x+45,z-30,128,first+95*scale],[x+45,z-30,128,first+110*scale],
-      [x+16,z-18,42,first+110*scale+52],[x+10,z-12,12,first+110*scale+88],[x+10,z-12,0,first+110*scale+118]]
-      .map(([x,z,r,t])=>({x,z,r,t}));
+    this.zones=circles(this.map,this.r);
+    this.zone.next=this.zones[2];this.zone.round=1;
     this.endTime=this.zones.at(-1).t;
    }
+   if(this.training&&this.squad&&a.human)D.dropTeam(this,a);
  }
  descend(a,dt,vx=0,vz=0,predict=false){
    if(a.air===3){
@@ -206,8 +254,14 @@ class Match{
    if(a.y>0||predict)return;
    Object.assign(a,this.map.near(a.x,a.z,1.15),{air:0,y:0,vy:0,pitch:-.06,next:2+this.r()*2,grace:3.5});
    {
-    if(!this.map.pickups.some(o=>o.live&&o.items&&dist(o,a)<3)){
+    const landingKit=this.training&&this.squad;
+    if(!this.map.pickups.some(o=>o.live&&o.items&&dist(o,a)<3&&
+       (!landingKit||o.owner===undefined&&Object.keys(o.items).some(k=>k.startsWith('gun'))&&this.map.clear(a,{...o,y:0})))){
+     // Leave a distinct unclaimed case on the ground, even on a narrow bridge.
      const p=this.map.near(a.x+sin(a.yaw)*2.35+cos(a.yaw),a.z+cos(a.yaw)*2.35-sin(a.yaw),.8);
+     if(landingKit&&(dist(a,p)>=3.55||!this.map.clear(a,{...p,y:0}))){
+      p.x=a.x;p.z=a.z;
+     }
      if(dist(a,p)<3.55&&this.map.clear(a,{...p,y:0}))this.map.pickups.push({...p,k:'case',owner:a.i,extra:true,live:true,items:supply([Math.floor(this.r()*weapons.length)]),changed:true});
     }
     this.event('notice',{text:'Touchdown',detail:'Open nearby crates to choose your loot'},a.i);
@@ -283,7 +337,7 @@ class Match{
  }
  tracer(a,b){
    this.traces.push({x:a.x+sin(a.yaw)*.78+cos(a.yaw)*.27,y:a.y+1.34-.53*a.duck,z:a.z+cos(a.yaw)*.78-sin(a.yaw)*.27,to:b,t:.096,owner:a.i});
-   for(const m of this.actors)if(m.alive&&m.team!==a.team&&dist(a,m)<110)this.event('enemy',{d:dist(a,m),bearing:atan(a.x-m.x,a.z-m.z)},m.i);
+   for(const m of this.actors)if(m.human&&m.alive&&m.team!==a.team&&dist(a,m)<110)this.event('enemy',{d:dist(a,m),bearing:atan(a.x-m.x,a.z-m.z)},m.i);
  }
  hurt(a,amount,attacker,force=false){
    if(!a.alive||a.air||this.state!=='live'||(attacker&&attacker.team===a.team))return;
@@ -483,12 +537,24 @@ class Match{
  }
  updateRing(dt){
    const stages=this.zones;
-   if(this.phase<stages.length-1&&this.clock>=stages[this.phase].t){
+   while(this.phase<stages.length-1&&this.clock>=stages[this.phase].t){
     this.phase++;const shrink=stages[this.phase].r<stages[this.phase-1].r;
-    this.event('notice',{text:shrink?'Zone closing':'Zone stable',detail:shrink?'Follow the blue marker':'Find cover and resupply'},-1);
+    const final=stages[this.phase].final;
+    this.event('notice',{text:final?'Final circle':shrink?'Zone closing':'Zone stable',
+     detail:final?'All ground becomes unsafe in 18s':shrink?'Head for the white circle':'Find cover and resupply'},-1);
    }
    const b=stages[this.phase],a=stages[this.phase-1],t=clamp((this.clock-a.t)/(b.t-a.t),0,1);
    this.closing=b.r<a.r;this.until=Math.ceil(Math.max(0,b.t-this.clock));
+   // Metadata travels with the circle in existing server and peer snapshots.
+   // Leave older in-flight checkpoints on their original schedule.
+   if(stages[2].round){
+    const next=this.closing||b.final?b:stages[this.phase+1];
+    this.zone.round=next.round;
+    this.zone.next=b.final?null:next;
+    this.zone.final=!!b.final;
+    if(!this.closing&&!b.final&&this.clock>=b.t-10&&this.clock-dt<b.t-10)
+     this.event('notice',{text:'Zone closes in 10s',detail:'Head for the white circle'},-1);
+   }
    for(const key of ['x','z','r'])this.zone[key]=a[key]+(b[key]-a[key])*t;
 
    for(const a of this.actors){
@@ -539,11 +605,11 @@ class Match{
    m.move+=(clamp(travel/(dt*6),0,1)-m.move)*Math.min(1,dt*12);
    if(predict)return;
    if(m.stride-m.lastFoot>PI&&m.y===0){m.lastFoot=m.stride;this.event('step');
-    if(!m.crouch)for(const b of this.actors)if(b.alive&&b.team!==m.team&&dist(m,b)<27)this.event('foot',{d:dist(m,b),bearing:atan(m.x-b.x,m.z-b.z)},b.i);
+    if(!m.crouch)for(const b of this.actors)if(b.human&&b.alive&&b.team!==m.team&&dist(m,b)<27)this.event('foot',{d:dist(m,b),bearing:atan(m.x-b.x,m.z-b.z)},b.i);
    }
    for(const item of this.map.pickups)if(item.live&&!item.items&&dist(m,item)<1.8&&this.map.clear(m,{...item,y:0}))this.collect(item);
    if(input.fire){
-     if(m.touch){
+     if(m.human&&m.touch){
        const cam=this.camera(),hit=this.findTarget(cam,.066);
        if(hit)this.look(atan(hit.off,hit.f)*dt*6,atan(hit.up,hit.f)*dt*5);
      }

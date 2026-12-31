@@ -6,16 +6,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="game.webmanifest?v=18">
+<link rel="manifest" href="game.webmanifest?v=19">
 <link rel="apple-touch-icon" href="launcher-192.png">
 <meta name="theme-color" content="#081d29">
 <meta name="description" content="Online Battle Royale on mapped Indian streets. Join a real solo, duo or squad room.">
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=18">
-<link rel="stylesheet" href="india.css?v=18">
-<link rel="stylesheet" href="motion.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="india.css?v=19">
+<link rel="stylesheet" href="motion.css?v=19">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -109,12 +109,12 @@
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
   <button id="map" aria-label="Toggle battle map"><canvas width="512" height="512"></canvas></button>
-  <div id="zone"><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
+  <div id="zone"><b id="round" hidden></b><small id="zoneRange" hidden></small><svg id="bearing"><use href="#arrow"/></svg><span></span></div>
   <div id="note" hidden><strong></strong><small></small></div>
   <div id="task" hidden></div>
   <section id="mapinfo" hidden>
     <button id="closemap" class="icon" aria-label="Close map"><svg><use href="#close"/></svg></button>
-    <strong id="mapkm"></strong><small id="gpsread"></small><span>Tap to mark</span><small id="mapcar"></small>
+    <strong id="mapkm"></strong><small id="gpsread"></small><span>Tap to mark</span><small id="mapcar"></small><span id="mapCircle" hidden></span>
    </section>
    <div id="landing">
     <button class="secondary" id="markdrop"><svg><use href="#pin"/></svg><span id="marked">Mark landing</span></button>
@@ -180,7 +180,10 @@
  <section class="panel" id="training" hidden>
   <button id="closeTraining" class="icon dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
   <h2>Bot training</h2><div id="tsector" class="sub"></div>
-  <p>Solo practice against 11 bots. No online wins or rankings.</p>
+  <div id="trainingMode" role="group" aria-label="Mode">
+   <button data-size="1">Solo</button><button data-size="4"><svg><use href="#group"/></svg>Squad</button>
+  </div>
+  <p id="botRoster"></p>
   <div id="difficulty"><button data-diff="0">Easy</button><button data-diff="1">Medium</button><button data-diff="2">Hard</button></div>
   <p id="trainingStatus" role="status"></p>
   <button class="primary" id="trainNow">Start training</button>
@@ -233,6 +236,7 @@
    <button id="copy" aria-label="Copy room code"><span></span><svg><use href="#copyicon"/></svg></button>
    <div id="roommap"></div><p id="needplayers"></p><div id="players"></div>
    <button class="secondary" id="invite" hidden>Copy invite link</button><input id="shareURL" type="text" readonly hidden aria-label="Room invitation" spellcheck="false"><button class="primary" id="launch" disabled>Start match</button>
+   <button class="secondary" id="soloSquad" hidden>Leave and play with bots</button>
    <button class="secondary" id="cancelroom">Leave room</button>
   </div>
   <p id="connection" role="status"></p>
@@ -246,6 +250,7 @@
    <button class="secondary" id="motionToggle" aria-pressed="true">Animations</button>
   </div>
   <p id="appInfo" hidden>Maps and bot training are available offline. Online matches need a connection.</p>
+  <p>White circle · Next safe zone. Blue area · Damage. Four timed rounds.</p>
   <p id="connectionGuide">Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
   <p>Each map covers a 2 km square. Outside these sectors, geographical coverage is unavailable. Streets and building shapes are simplified. Shop signs, heights and vehicles may be fictional.</p>
   <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
@@ -321,5 +326,5 @@
 </button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=18"></script><script src="locations.js?v=18"></script><script src="island.js?v=18"></script><script src="locale.js?v=18"></script><script src="india.js?v=18"></script><script src="vehicles.js?v=18"></script><script src="match.js?v=18"></script><script src="render.js?v=18"></script><script src="scenery.js?v=18"></script><script src="cities.js?v=18"></script><script src="wardrobe.js?v=18"></script><script src="clothes.js?v=18"></script><script src="training.js?v=18"></script><script src="actors.js?v=18"></script><script src="overlay.js?v=18"></script><script src="vendor/peer.js?v=18"></script><script src="network.js?v=18"></script><script src="online.js?v=18"></script><script src="motion.js?v=18"></script><script src="setup.js?v=18"></script><script src="inventory.js?v=18"></script><script src="game.js?v=18"></script>
+<script src="brand.js?v=19"></script><script src="locations.js?v=19"></script><script src="island.js?v=19"></script><script src="locale.js?v=19"></script><script src="india.js?v=19"></script><script src="vehicles.js?v=19"></script><script src="match.js?v=19"></script><script src="render.js?v=19"></script><script src="scenery.js?v=19"></script><script src="cities.js?v=19"></script><script src="wardrobe.js?v=19"></script><script src="clothes.js?v=19"></script><script src="training.js?v=19"></script><script src="actors.js?v=19"></script><script src="overlay.js?v=19"></script><script src="vendor/peer.js?v=19"></script><script src="network.js?v=19"></script><script src="online.js?v=19"></script><script src="motion.js?v=19"></script><script src="setup.js?v=19"></script><script src="inventory.js?v=19"></script><script src="game.js?v=19"></script>
 </body></html>

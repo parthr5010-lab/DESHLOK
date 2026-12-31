@@ -246,6 +246,9 @@ function show(m){
  $('calls').hidden=true;
  $('map').classList.remove('big');$('mapinfo').hidden=true;
  if(mode==='clothes')dresser.stop();
+ if(mode==='training'&&m!=='training'){
+  practiceRequest++;D.motion.loading(false);practiceBusy=false;$('trainNow').disabled=false;
+ }
  mode=m;clear();inv?.close();if(m!=='play'){airSound(0);silence()}
  const home=['home','setup','room','training','clothes'].includes(m)||m==='help'&&previous==='home'||m==='languages'&&languageFrom==='home';
  $('lobby').hidden=!home;$('arena').hidden=home;$('lobby').inert=m!=='home';$('arena').inert=m!=='play';$('shade').hidden=m==='home'||m==='play';
@@ -302,7 +305,7 @@ function start(opts,me,seed,practice=false){
  $('ping').hidden=!room?.remote;$('ping').textContent='';
  $('comms').hidden=!room?.remote||opts.teamSize<2;$('calls').hidden=true;
  $('practiceFlag').hidden=!practice;
- $('practiceFlag').textContent=practice?t('Bot training')+' · '+t(['Easy','Medium','Hard'][opts.difficulty]):'';
+ $('practiceFlag').textContent=practice?t(opts.teamSize===4?'Bot squad':'Bot training')+' · '+t(['Easy','Medium','Hard'][opts.difficulty]):'';
  enable();
  if(!renderer){
   renderer=new D.Surface($('world'));mesh=new D.Mesh(15000);
@@ -328,7 +331,7 @@ function finish(){
   save();stats()
  }
  $('outcome').textContent=t(win?(team?'Last squad standing':'Last one standing'):(team?'Squad rank':'Match complete'));
- $('rank').textContent=win?t('Victory'):'#'+match.place+' / '+(match.actors.length/match.teamSize);
+ $('rank').textContent=win?t('Victory'):'#'+match.place+' / '+Math.ceil(match.actors.length/match.teamSize);
  $('cause').textContent=win?t(team?'Your squad took {0}.':'You survived {0}.',match.map.info.name):(team?t('Your squad was eliminated.'):t('Eliminated by {0}',t(match.me.killer)));
  $('kstat').textContent=match.me.frags;$('dstat').textContent=Math.round(match.damage);
  $('tstat').textContent=O.time(match.clock);
@@ -349,7 +352,7 @@ function configure(tab){
 }
 let connectionNumber=0;
 function cancel(){
- connectionNumber++;$('shareURL').hidden=true;$('shareURL').value='';$('roomtitle').textContent=t('Private room');
+ connectionNumber++;$('soloSquad').hidden=true;$('shareURL').hidden=true;$('shareURL').value='';$('roomtitle').textContent=t('Private room');
  room?.close();room=null;$('roomhome').hidden=false;$('waiting').hidden=true;$('connection').textContent='';
 }
 function home(){cancel();match=null;show('home');stats()}
@@ -409,6 +412,7 @@ async function enter(owner,quick=false,resuming=false){
     $('invite').hidden=!r.owner||r.quick||!r.code;
     const count=opts.guns.length,needed=Math.max(opts.teamSize*2,Math.ceil(count/opts.teamSize)*opts.teamSize);
     $('launch').disabled=opts.ready!==count||count!==needed;
+    $('soloSquad').hidden=!(r.owner&&count===1&&opts.teamSize===4&&opts.arena===prefs.arena);
     $('roommap').textContent=D.mapTitle(opts);
     $('needplayers').textContent=t('{0} ready · Need {1} for complete teams',opts.ready,needed);
     if(quick&&r.owner)$('connection').textContent=t('Waiting for other players…');
@@ -432,32 +436,42 @@ for(const [i,id]of ['level','team'].entries())on(id,()=>configure(i));
 on('arm',()=>{show('clothes');dresser.open()});
 on('wear',()=>{dresser.apply();setup.labels();show('home')});
 on('closeModel',()=>show('home'));
-let practiceBusy=false;
+let practiceBusy=false,practiceSize=1,practiceRequest=0;
+function practiceMode(n){
+ practiceSize=n===4?4:1;
+ for(const b of all('#trainingMode button'))b.setAttribute('aria-pressed',Number(b.dataset.size)===practiceSize);
+ $('botRoster').textContent=t(practiceSize===4?'You + 3 allies · 50 enemy bots · Unranked':'Solo practice against 11 bots. No online wins or rankings.');
+}
+for(const b of all('#trainingMode button'))b.onclick=()=>practiceMode(Number(b.dataset.size));
 function difficulty(n){
  prefs.difficulty=n;save();
  for(const b of all('#difficulty button'))b.setAttribute('aria-pressed',Number(b.dataset.diff)===n)
 }
 for(const b of all('#difficulty button'))b.onclick=()=>difficulty(Number(b.dataset.diff));
-function trainingPanel(){
+function trainingPanel(size){
  home();show('training');const r=D.India.tile(prefs.arena);
+ practiceMode(size);
  $('tsector').textContent=r.city+' · '+r.poi+' · 2 × 2 km';
  $('trainingStatus').textContent=t('Start with fists. Find a crate to gear up.');
  difficulty([0,1,2].includes(prefs.difficulty)?prefs.difficulty:1);
 }
-on('practice',trainingPanel);on('closeTraining',home);
+on('practice',()=>trainingPanel(prefs.teamSize));on('closeTraining',home);
+on('soloSquad',()=>{
+ if(mode==='room'&&room?.owner&&!room.started&&!$('soloSquad').hidden)trainingPanel(4);
+});
 on('trainNow',async()=>{
  if(practiceBusy||mode!=='training')return;
- const id=prefs.arena;
+ const id=prefs.arena,request=++practiceRequest;
  D.motion.loading(true);practiceBusy=true;$('trainNow').disabled=true;$('trainingStatus').textContent=t('Loading battleground…');enable();expand();
  try{
   // Paint the loading state before decoding a large local sector.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
   await D.India.ensure(id);
-  if(mode!=='training')return;
-  const opts={arena:id,map:prefs.map,teamSize:1,guns:Array(12).fill(0),difficulty:prefs.difficulty,lighting:prefs.lighting,looks:[prefs.appearance]};
+  if(request!==practiceRequest||mode!=='training')return;
+  const opts={arena:id,map:prefs.map,teamSize:practiceSize,guns:Array(12).fill(0),difficulty:prefs.difficulty,lighting:prefs.lighting,looks:[prefs.appearance]};
   start(opts,0,crypto.getRandomValues(new Uint32Array(1))[0],true);
- }catch(e){console.error('Training start',e);$('trainingStatus').textContent=t('Map unavailable. Retry.')}
- finally{D.motion.loading(false);practiceBusy=false;$('trainNow').disabled=false}
+ }catch(e){if(request!==practiceRequest)return;console.error('Training start',e);$('trainingStatus').textContent=t('Map unavailable. Retry.')}
+ finally{if(request===practiceRequest){D.motion.loading(false);practiceBusy=false;$('trainNow').disabled=false}}
 });
 on('ride',()=>action('ride'));
 on('revive',()=>action('revive'));
@@ -474,7 +488,10 @@ on('copy',async()=>{
   flash(document.execCommand('copy')?'Room code copied':'Select and copy the room code')
  }
 });
-function quickMatch(){multi();enter(true,true)}
+function quickMatch(){
+ if(!navigator.onLine&&prefs.teamSize===4){trainingPanel(4);return}
+ multi();enter(true,true);
+}
 const invitation=/^#(direct|room)=([A-HJ-NP-Z2-9]{7})$/.exec(location.hash);
 function resumeSeat(){
  const code=hosted&&D.Online.lastRoom();
@@ -488,7 +505,7 @@ if(!resumeSeat()&&invitation){
  multi();
 }
 connectionLabels();
-on('play',quickMatch);on('again',()=>onlineResult?multi():trainingPanel());on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
+on('play',quickMatch);on('again',()=>onlineResult?multi():trainingPanel(practiceSize));on('guide',help);on('how',help);on('gotit',closeHelp);on('exithelp',closeHelp);
 on('pause',pause);on('lightkey',pause);on('resume',resume);on('markdrop',map);on('closemap',map);
 on('map',e=>{
  const b=$('map');

@@ -26,6 +26,11 @@ for(const [n,row] of Battlefields.entries()){
  };
  check();
  g.mark([0,0]);g.exit();
+ for(const j of [2,4,6,8]){
+  const p=g.zones[j],q=g.zones[j-2];
+  assert(D.dist(q,p)+p.r<=q.r+.001&&Math.max(Math.abs(p.x),Math.abs(p.z))+p.r<=g.map.edge,row.id);
+  assert(g.map.open(p.x,p.z,1)&&!g.map.roofAt(p.x,p.z)&&!g.map.wetAt(p.x,p.z),row.id);
+ }
  for(let j=0;j<9000&&g.me.air;j++)g.descend(g.me,1/60);
  assert(!g.me.air&&!g.map.roofAt(g.me.x,g.me.z)&&g.map.open(g.me.x,g.me.z,.39)&&!g.map.wetAt(g.me.x,g.me.z),row.id);
  check();

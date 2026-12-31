@@ -209,3 +209,37 @@
  #setup:has(#settings:not([hidden])) .tabs{height:28px}
  #setup #settings{margin:4px 0}
 }
+/* Local training shares the lobby's selected map and keeps its own team choice. */
+#trainingMode{display:flex;max-width:340px;margin:2.2cqh auto 0;padding:4px;border:1px solid #bce5f640;border-radius:7px;background:#041722d9}
+#trainingMode button{flex:1;gap:7px;height:clamp(36px,5.7cqh,48px);border-radius:4px;font:700 20px/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#bed5e0}
+#trainingMode button[aria-pressed=true]{color:#ffce76;background:#6249259c;box-shadow:inset 0 0 0 1px #ffbb49}
+#trainingMode button svg{width:1.1em}
+#training #botRoster{margin:1.8cqh 0 0;color:#f5fafb}
+#training #trainingStatus{margin:0 0 2cqh;color:#bdced8}
+#room #soloSquad{color:#ffcd75;border-color:#ffcd75a8}
+#zone #bearing{width:.95em;flex-shrink:0}
+#hud:has(#zoneRange:not([hidden])) #comms{top:calc(var(--py) + var(--map) + clamp(39px,11cqh,56px))}
+#round{color:#f8cd79;font-size:.89em}
+#zone.closing{background:#863810e3}
+#zone.danger{background:#00527c}
+#zoneRange{text-align:center;position:absolute;top:100%;right:0;width:100%;padding:.12em 0 .22em;border-radius:0 0 3px 3px;background:#062233d4;color:#a6edff;font-size:.87em}
+#zone.danger #zoneRange{color:#fff}
+#mapCircle{color:#fff;border-top:1px solid #c9f5ff66;padding-top:.5em}
+#practiceFlag:not([hidden])~#squadbar{margin-top:clamp(23px,4.4cqh,30px)}
+#hud:has(#map.big) #practiceFlag{visibility:hidden}
+@container(max-height:500px){
+ #training h2{margin:0 0 1cqh;font-size:clamp(26px,8cqh,36px)}
+ #trainingMode{margin-top:1.5cqh}
+ #training #difficulty{padding:1.5cqh 0}
+ #training #trainNow{height:clamp(42px,12cqh,50px);font-size:20px}
+ #training :is(p,.sub){font-size:clamp(12px,3.35cqh,16px)}
+ #training #botRoster{margin-top:1.4cqh}
+ #training #trainingStatus{margin-bottom:1.5cqh}
+ #hud #zone{font-size:clamp(12px,3.4cqh,16px);gap:3px;letter-spacing:0}
+ #practiceFlag:not([hidden])~#squadbar{gap:1px;margin-top:22px}
+ #practiceFlag:not([hidden])~#squadbar div{font-size:10px;padding-block:1px}
+}
+@container(max-height:350px){
+ #hud:has(#squadbar:not([hidden])) #practiceFlag{left:calc(var(--px) + 126px);top:calc(var(--py) + 31px);max-width:24cqw;font-size:10px}
+ #practiceFlag:not([hidden])~#squadbar{margin-top:0}
+}

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 : "${DESHLOK_KEYSTORE:?Provide an external Android keystore path}"
 bt="$ANDROID_HOME/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
-output="${1:-DESHLOK-v18.apk}"
+output="${1:-DESHLOK-v19.apk}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/classes" "$work/dex"

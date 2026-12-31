@@ -21,7 +21,9 @@ Everyone lands with **fists**. Open nearby loot with G, use I for inventory and 
 
 Open **Pause** to choose your on-foot camera, graphics preset and frame rate limit. N switches between first person (FPP) and third person (TPP). Auto adjusts resolution to frame times. Custom lets you limit resolution, turn adaptation on or off and toggle wet-road reflections. The 30 and 60 FPS choices are limits. Actual performance depends on the device.
 
-**Bot training** is separate solo practice with 11 labelled opponents and three difficulty levels. It needs the selected map. Training results do not affect online records.
+Choose **Bot training → Squad → Start training** to play alone with three AI teammates against 50 labelled opponents. The opposition has 12 full squads and one pair. Pick Easy, Medium or Hard. Your squad jumps with you, searches for loot, fights and can revive nearby knocked teammates. Solo training still offers 11 opponents. Training never changes your online records. A lone Squad host can use **Leave and play with bots** to leave matchmaking and open training.
+
+The white circle shows the next safe area. Follow the dotted line to its edge. The blue area causes damage. The timer alternates between waiting and closing, with a warning ten seconds before each closure. The four waits last 75, 50, 35 and 20 seconds. On a 2 km map, the closures last 85, 60, 40 and 30 seconds, reaching radii of 540, 245, 88 and 14 metres. After 18 seconds in the final circle, all survivors take damage until one team remains.
 
 There are no bots in online matchmaking. **Game server** is the default for hosted play. Clients send controls and discrete actions over HTTPS. The server advances the simulation as requests arrive and stores short-lived room checkpoints in D1. On a temporary disconnect or reload, the original tab tries to restore your seat. There is a 24-second grace period from the last server update. Leaving the match clears this checkpoint. If clipboard access fails, select the link displayed below the invitation button. A real 4v4 field test remains outstanding. Squad members on the server can send four preset messages.
 

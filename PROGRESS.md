@@ -78,6 +78,14 @@ Node checks cover the presets, adaptive bounds, camera transitions, fists, all t
 - Run `node tools/test.mjs` for all 13 suites. For an SDK build, set `ANDROID_HOME` and `DESHLOK_KEYSTORE` to absolute paths, install SDK Platform 35 and Build Tools 35.0.0, JDK 17, Node 22+ and zip, then run `bash android/build.sh`. Keep the keystore outside the checkout. Use a retained release key and the intended production package before store distribution.
 - This preview was built with ECJ 17 language mode, Android 14 API resources, D8, AAPT2 and apksig, targeting API 35 with API 26 minimum. APK v2/v3 verification passed with zero warnings. The package matched 119 staged files. All 13 suites passed, including simulated multiplayer, local-only map loading, empty-handed landing at Kankaria and two rendered flyover frames. Chrome tested the packaged page at 844 × 390, rotated the map picker, replayed the intro, toggled motion and exercised Back during training. Native installation, system callbacks, real-device networking, A35 frame rate and Play distribution remain unverified.
 
+## Solo entry for squad training and four safe zones · v19
+
+- Added Squad to local training. The player and three labelled bots face 50 enemy bots in 13 teams. The last team is a pair. Mode selection follows the lobby or the training toggle. A lone Squad host can leave the online room for a bot match. The real-player queue and online records stay separate.
+- Added team jumps and marker changes, nearby loot, formation movement, combat support, and a four-second teammate rescue. Staggered distant simulation and capped local path searches. Solo practice still has 11 opponents.
+- Shared four moving safe zones across practice, hosted and direct matches. The map shows the white target, route to safety and damaging blue area. The HUD shows the round, timer, bearing, distance and a ten-second warning. Active older checkpoints keep their schedule.
+- All 14 Node suites passed. Checked 316 map and seed combinations for zone placement, plus completed squad simulations at Atal Bridge, Kankaria and Maninagar. Chrome exercised the lone-host exit, Solo/Squad switch, 54 participants, jump, map, empty-handed landing and pause on the bundled client. The preview displayed 12–13 FPS during the sampled drop. This is not a phone benchmark.
+- Android preview version 19 keeps the v18 package and signing certificate. Verified v2/v3 signatures, all 119 bundled assets and the 79 unchanged map files. Physical A35 installation, frame rate and human multiplayer field testing remain pending.
+
 ## Open work
 
 1. Improve shoulder, facial and hand deformation, equipment contact and collision. The procedural rig still needs more detailed skinning, expression control and motion capture for photorealism.

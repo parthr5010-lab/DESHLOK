@@ -176,7 +176,20 @@ class Match{
  }
  get view(){
   const m=this.me;
-  return m.alive?m:this.actors.find(a=>a.alive&&a.team===m.team)||this.actors.find(a=>a.alive)||m;
+  if(m.alive)return m;
+  const ally=this.actors.find(a=>a.alive&&a.team===m.team),selected=this.actors[this.watchIndex];
+  if(selected?.alive&&(!ally||selected.team===m.team))return selected;
+  return ally||this.actors.find(a=>a.alive)||m;
+ }
+ // The viewing choice never enters player snapshots.
+ spectators(){
+  if(this.me.alive)return [];
+  const alive=this.actors.filter(a=>a.alive),team=alive.filter(a=>a.team===this.me.team);
+  return team.length?team:alive;
+ }
+ watch(step){
+  const list=this.spectators();
+  if(list.length)this.watchIndex=list[(list.indexOf(this.view)+list.length+Math.sign(step))%list.length].i;
  }
  get gun(){return weapons[this.me.wep]||fists}
  get teams(){return new Set(this.actors.filter(a=>a.alive).map(a=>a.team)).size}
@@ -268,29 +281,41 @@ class Match{
     this.event('land',{},a.i);
    }
  }
- camera(){
-  const m=this.view,c=cos(m.yaw),s=sin(m.yaw),air=m.air===3,diving=m.air===2,chute=m.air===1;
-  const p=m.pitch+m.kick-(air?.48:diving?.80:chute?.39:0),cs=cos(p),sn=sin(p);
-  const first=!!m.fpp&&!m.air&&!m.down&&m.ride<0;
+ camera(orbit=null){
+  const m=this.view,yaw=orbit?angle(m.yaw+orbit.yaw):m.yaw,zoom=orbit||m.down?0:m.zoom;
+  const c=cos(yaw),s=sin(yaw),air=m.air===3,diving=m.air===2,chute=m.air===1;
+  const p=orbit?orbit.pitch:m.pitch+m.kick-(air?.48:diving?.80:chute?.39:0),cs=cos(p),sn=sin(p);
+  const first=!orbit&&!!m.fpp&&!m.air&&!m.down&&m.ride<0;
   const room=!m.air&&this.map.roofAt?.(m.x,m.z),ceiling=room?Math.min(room.h,3.12)-.15:Infinity;
-  const eye=Math.min(ceiling,m.y+(air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(first?0:1-m.zoom)*.42+sin(m.stride*2)*m.move*.028));
-  const back=first?0:m.ride>=0?7.1:air?49:diving?6.25:chute?8.5:(1-m.zoom)*3.42-.06, side=first||m.air||m.ride>=0?0:(1-m.zoom)*.73;
+  const eye=Math.min(ceiling,m.y+(orbit&&!m.air&&m.ride<0?(m.down?.79:1.24-.32*m.duck):air?1.8:diving?1:chute?2.3:1.56-.53*m.duck+(first?0:1-zoom)*.42+sin(m.stride*2)*m.move*.028));
+  const back=first?0:m.ride>=0?7.1:air?49:diving?6.25:chute?8.5:(1-zoom)*3.42-.06, side=orbit||first||m.air||m.ride>=0?0:(1-zoom)*.73;
   const dx=-s*cs*back+c*side,dz=-c*cs*back-s*side,dy=-sn*back;
   let t=1;
   if(!m.air){
-    t=clamp(this.map.cast(m.x,eye,m.z,dx,dy,dz,1)-.065,0,1);
+    t=clamp(this.map.cast(m.x,eye,m.z,dx,dy,dz,1,null,this.map.rides[m.ride])-.065,0,1);
     if(room&&dy>0)t=Math.min(t,(ceiling-eye)/dy);
     for(const h of this.map.buildings)if(Math.abs(m.x-h.x)<h.w*.5&&Math.abs(m.z-h.z)<h.d*.5&&dy>0)t=Math.min(t,(3.18-eye)/dy);
     if(eye+dy*t<.32)t=(eye-.32)/-dy;
   }
   const dark=this.darkness;
-  return {dark,scoped:m.zoom>.25,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw:m.yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,(m.lens[m.wep]||1))-1)*m.zoom)),night:this.map.night,alt:m.y,
-    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,first,show:!first&&t>.32&&m.zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
+  return {dark,orbit:!!orbit,scoped:zoom>.25,x:m.x+dx*t,y:eye+dy*t,z:m.z+dz*t,yaw,pitch:p,view:2*Math.atan(Math.tan(.595)/(1+(Math.max(1.32,(m.lens[m.wep]||1))-1)*zoom)),night:this.map.night,alt:m.y,
+    rx:c,rz:-s,fx:s*cs,fy:sn,fz:c*cs,ux:-s*sn,uy:cs,uz:-c*sn,first,show:!first&&t>.32&&zoom<.68,fog:blendRGB(this.map.info.fog,0x173957,dark),map:this.map.id};
  }
- look(dx,dy){const m=this.me;if(!m.alive||m.ride>=0)return;m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77)}
+ look(dx,dy){
+  const m=this.me;if(!m.alive||m.down)return;
+  if(m.ride>=0)return D.Cars.aim(this,m,m.yaw+dx,m.pitch+dy);
+  m.yaw=angle(m.yaw+dx);m.pitch=clamp(m.pitch+dy,-.93,.77);
+ }
+ // Seated shots originate above the roof, never behind the car.
+ muzzle(cam){
+  const m=this.me;
+  return m.ride<0?cam:{...cam,x:m.x,y:1.98,z:m.z};
+ }
  findTarget(cam=this.camera(),extra=0){
   const m=this.me;
   if(!m.alive)return null;
+  const car=this.map.rides[m.ride];
+  if(car)cam=this.muzzle(cam);
   let best=null,rank=Infinity;
   for(const b of this.actors){
     if(b.air||b.ride>=0||b.team===m.team||!b.alive)continue;
@@ -303,7 +328,7 @@ class Match{
     // A player in the reticle blocks a more distant aim-assist candidate.
     const direct=Math.abs(off)<.37&&Math.abs(up)<.84-.20*b.duck;
     const error=direct?f*.001:1+len(off,up*.62)/f+.00028*f;
-    if(error>=rank||!this.map.clear(m,b)||this.map.cast(cam.x,cam.y,cam.z,x,y,z,1)<.998)continue;
+    if(error>=rank||(!car&&!this.map.clear(m,b))||this.map.cast(cam.x,cam.y,cam.z,x,y,z,1,null,car)<.998)continue;
     rank=error;best={b,f,off,up};
   }
   return best;
@@ -311,7 +336,7 @@ class Match{
  shoot(){
    const m=this.me,g=this.gun;
    if(!m.alive||m.air||this.state!=='live'||m.fire>0||m.reloading>0||m.healing>0)return;
-   if(m.down||m.rescue||m.ride>=0)return;
+   if(m.down||m.rescue||m.ride>=0&&m.wep<0)return;
    if(m.wep<0){
     m.fire=fists.delay;this.event('step');
     const b=this.actors.filter(b=>b.team!==m.team&&b.alive&&!b.air&&dist(m,b)<2.15&&Math.abs(b.y-m.y)<1.6&&Math.abs(angle(atan(b.x-m.x,b.z-m.z)-m.yaw))<.93&&this.map.clear(m,b)).sort((a,b)=>dist(m,a)-dist(m,b))[0];
@@ -320,8 +345,8 @@ class Match{
    }
    if(m.loaded[m.wep]===0){this.reload();return}
    m.loaded[m.wep]--;m.fire=g.delay;m.seen=1;
-   const cam=this.camera(),hit=this.findTarget(cam);
-   const impact={},limit=this.map.cast(cam.x,cam.y,cam.z,cam.fx,cam.fy,cam.fz,g.range,impact);
+   const view=this.camera(),hit=this.findTarget(view),cam=this.muzzle(view);
+   const impact={},limit=this.map.cast(cam.x,cam.y,cam.z,cam.fx,cam.fy,cam.fz,g.range,impact,this.map.rides[m.ride]);
    if(!hit&&impact.object?.kind==='car')D.Cars.damage(this,impact.object,g.damage*.42,m);
    let to={x:cam.x+cam.fx*limit,y:cam.y+cam.fy*limit,z:cam.z+cam.fz*limit};
    if(hit){
@@ -332,11 +357,12 @@ class Match{
     this.floating.push({x:b.x,y:b.y+1.97,z:b.z,t:.56,n:damage,head,owner:m.i});
     to={x:b.x,y:b.y+(head?1.65:1.15)-.5*b.duck,z:b.z};
    }
-   this.tracer(m,to);m.kick=Math.min(.1,m.kick+g.kick*(m.crouch?.72:1));this.event('shot',{gun:m.wep});
+   const practice=this.training&&m.human?clamp(this.practiceKick?.[m.wep]??100,25,200)/100:1;
+   this.tracer(m,to);m.kick=Math.min(.1,m.kick+g.kick*(m.crouch?.72:1)*practice);this.event('shot',{gun:m.wep});
    if(!m.loaded[m.wep])this.reload();
  }
  tracer(a,b){
-   this.traces.push({x:a.x+sin(a.yaw)*.78+cos(a.yaw)*.27,y:a.y+1.34-.53*a.duck,z:a.z+cos(a.yaw)*.78-sin(a.yaw)*.27,to:b,t:.096,owner:a.i});
+   this.traces.push({x:a.x+sin(a.yaw)*.78+cos(a.yaw)*.27,y:a.ride>=0?1.98:a.y+1.34-.53*a.duck,z:a.z+cos(a.yaw)*.78-sin(a.yaw)*.27,to:b,t:.096,owner:a.i});
    for(const m of this.actors)if(m.human&&m.alive&&m.team!==a.team&&dist(a,m)<110)this.event('enemy',{d:dist(a,m),bearing:atan(a.x-m.x,a.z-m.z)},m.i);
  }
  hurt(a,amount,attacker,force=false){
@@ -354,7 +380,7 @@ class Match{
    if(a.hp>0)return;
    if(a.ride>=0)D.Cars.leave(this,a,true);
    if(this.squad&&!a.down&&!force&&this.actors.some(p=>p.team===a.team&&p!==a&&p.alive&&!p.down)){
-    a.down=24;a.hp=35;a.crouch=true;a.healing=a.reloading=a.boost=0;a.ads=false;a.knockedBy=attacker?.i;
+    a.down=24;a.zoom=a.kick=0;a.hp=35;a.crouch=true;a.healing=a.reloading=a.boost=0;a.ads=false;a.knockedBy=attacker?.i;
     this.event('feed',{text:a.name+' · Knocked'},-1);return;
    }
    a.down=0;a.alive=false;a.killer=attacker?attacker.name:'the zone';a.ads=false;a.healing=a.reloading=0;
@@ -562,11 +588,26 @@ class Match{
     if(a.alive&&(a.danger>0||this.clock>this.endTime))this.hurt(a,(this.clock>this.endTime?35:this.zone.r<90?10:this.zone.r<300?5:1.2)*dt,null);
    }
  }
+ weaponTick(m,dt,predict){
+   m.kick*=Math.exp(-16*dt);m.zoom+=((m.ads?1:0)-m.zoom)*Math.min(1,dt*17);
+   m.reward=Math.max(0,m.reward-dt);
+   if(m.reloading&&!predict){
+     m.reloading=Math.max(0,m.reloading-dt);
+     if(!m.reloading){let n=Math.min(this.gun.cap-m.loaded[m.wep],m.reserve[m.wep]);m.loaded[m.wep]+=n;m.reserve[m.wep]-=n;this.event('change')}
+   }
+ }
  drive(dt,input={},predict=false){
    const m=this.me;if(!m.alive)return;
-   if(m.ride>=0)return D.Cars.step(this,m,dt,input,predict);
+   if(m.ride>=0){
+    if(input.turn||input.tilt)this.look((input.turn||0)*dt*2.3,(input.tilt||0)*dt*1.38);
+    D.Cars.step(this,m,dt,input,predict);
+    if(m.ride<0)return;
+    this.weaponTick(m,dt,predict);
+    if(!predict&&input.fire)this.shoot();
+    return;
+   }
    if(m.down){
-    m.duck=1;m.ads=false;m.move=0;
+    m.duck=1;m.ads=false;m.move=0;m.red=Math.max(0,m.red-dt);
     if(!predict){m.down=Math.max(0,m.down-dt);if(!m.down)this.hurt(m,10000,this.actors[m.knockedBy]||null,true)}
     return;
    }
@@ -582,12 +623,8 @@ class Match{
    const vx=(forward*s+strafe*c)/mag,vz=(forward*c-strafe*s)/mag;
    if(m.air){this.descend(m,dt,vx,vz,predict);return}
    m.duck+=((m.crouch?1:0)-m.duck)*Math.min(1,dt*16);
-   m.kick*=Math.exp(-16*dt);m.zoom+=((m.ads?1:0)-m.zoom)*Math.min(1,dt*17);
-   m.red=Math.max(0,m.red-dt);m.pip=Math.max(0,m.pip-dt);m.reward=Math.max(0,m.reward-dt);
-   if(m.reloading&&!predict){
-     m.reloading=Math.max(0,m.reloading-dt);
-     if(!m.reloading){let n=Math.min(this.gun.cap-m.loaded[m.wep],m.reserve[m.wep]);m.loaded[m.wep]+=n;m.reserve[m.wep]-=n;this.event('change')}
-   }
+   this.weaponTick(m,dt,predict);
+   m.red=Math.max(0,m.red-dt);m.pip=Math.max(0,m.pip-dt);
    if(m.healing&&!predict){
      m.healing=Math.max(0,m.healing-dt);
      if(!m.healing){

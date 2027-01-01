@@ -17,7 +17,13 @@ Play on the existing public site. A local server build uses Node 24, `npm run bu
 
 Everyone lands with **fists**. Open nearby loot with G, use I for inventory and press T near a knocked teammate for a four-second rescue. The armory is a reference catalogue. Find weapons in play.
 
-**Cars** appear in cyan on the expanded map. Tap one during flight for a nearby drop. Approach on foot and choose **Drive** or **Ride along** (J). Use the stick or W/S and A/D for throttle, reverse and steering. Choose **Exit car** to brake and step out. A passenger can leave at low speed and takes the wheel if the driver exits. Monitor fuel and damage on the dashboard. Occupants must get out to use weapons or loot.
+**Cars** appear in cyan on the expanded map. Tap one during flight for a nearby drop. Approach on foot and choose **Drive** or **Ride along** (J). Use the stick or W/S and A/D for throttle, reverse and steering. Choose **Exit car** to brake and step out. A passenger can leave at low speed and takes the wheel if the driver exits. Monitor fuel and damage on the dashboard. Hold **Brake** (Space) to stop without leaving. A driver or passenger with a gun can drag to aim and fire or reload from the car. Steering changes the car heading separately. Shots originate above the roof. Exit to loot or change weapons.
+
+**Controls** opens from the sliders icon in the lobby or pause menu. Select **On foot** or **Vehicle**, drag the icons, adjust size and opacity, then save. Reset restores the selected tab. Cancel or Back discards all unsaved edits. Settings stay local to this app or browser. Online matches continue while the editor is open.
+
+**Sensitivity** covers camera axes, free look, steering, firing and 1×, 2×, 4×, 6× and 8× optics. Select a gun to tune vertical pull during firing. Higher pull sensitivity means a shorter swipe for the same correction. The kick slider only changes the local trainee's shots. Online recoil stays fixed.
+
+**Free look** works during a drop, on foot, when knocked, in a car and while spectating. Hold and drag the eye, or hold Z and drag or use the arrow keys. Release to return to the original aim. Fire is blocked while looking around. After elimination use the arrows beside the name or [ and ] to cycle living teammates. Other teams become available once the whole squad is out.
 
 Open **Pause** to choose your on-foot camera, graphics preset and frame rate limit. N switches between first person (FPP) and third person (TPP). Auto adjusts resolution to frame times. Custom lets you limit resolution, turn adaptation on or off and toggle wet-road reflections. The 30 and 60 FPS choices are limits. Actual performance depends on the device.
 
@@ -41,6 +47,7 @@ See [development progress](PROGRESS.md) for completed work, test boundaries and 
 
 - `dist/wardrobe.js`, `clothes.js`, `faces.webp` build the shared outfit and 3D preview.
 - `dist/vehicles.js` handles driving, teammate seats, collision checks, vehicle damage and checkpoint data.
+- `dist/controls.js` and `dist/controls.css` provide the HUD editor and sensitivity profiles.
 - `dist/training.js` implements the local bot controller.
 
 - `dist/brand.js`, `game.webmanifest`, `index.html`, `setup.js`, `locale.js`, `india.css` handle branding, selection and controls.

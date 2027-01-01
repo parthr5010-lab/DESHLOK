@@ -30,7 +30,7 @@ function inventory(getGame,act,unmap){
  function close(){
   discard=false;panel=null;signature='';inv.hidden=true;
  }
- function valid(){const g=getGame();return g?.me.alive&&g.me.ride<0&&!g.me.air&&g.state==='live'}
+ function valid(){const g=getGame();return g?.me.alive&&!g.me.down&&g.me.ride<0&&!g.me.air&&g.state==='live'}
  function show(target){
   if(!target||!valid())return;
   unmap();panel=target;signature='';list.scrollTop=0;update(getGame());
@@ -79,7 +79,7 @@ function inventory(getGame,act,unmap){
   }
  }
  function update(g){
-  if(g.state!=='live'||g.me.air||g.me.ride>=0||!g.me.alive){near=[];close();open.hidden=true;return}
+  if(!valid()){near=[];close();open.hidden=true;return}
   drawSlots(g);
   near=g.nearby();
   if(panel&&!isBag()&&!near.includes(panel))close();

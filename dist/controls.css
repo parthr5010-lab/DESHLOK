@@ -1,0 +1,92 @@
+/* Shared playfield coordinates. The aim layer underneath accepts spare fingers. */
+#hud #aidbar{display:contents}
+#hud .placed,#hud #aidbar .placed,#hud #stick.placed{
+ position:absolute;bottom:auto;right:auto;translate:none;transform:translate(-50%,-50%);margin:0;min-width:0;min-height:0;
+ opacity:var(--alpha);font-size:calc(var(--diam)*.41);padding:0;touch-action:none
+}
+#hud .placed:active,#hud .placed.active{opacity:1}
+#hud #aidbar .empty{opacity:calc(.6*var(--alpha))}
+#hud #mag{font-size:calc(var(--diam)*.35)}
+#hud :is(#ride,#exitCar,#revive,#openloot).placed{font-size:clamp(10px,calc(var(--diam)*.305),19px);gap:4px;line-height:1.05;letter-spacing:0}
+#hud #openloot.placed{font-family:Barlow,system-ui;font-size:clamp(12px,calc(var(--diam)*.36),24px);padding:2px 4px}
+#hud #openloot small{font-size:min(11px,calc(var(--diam)*.245))}
+#hud #revive{z-index:3}
+#hud #eye{border-color:#d2fcffbc;background:#0b233794;color:#dbfbff}
+#hud #eye.active,#hud #carFire.active,#pedals button.active{border-color:#ffe39a;background:#bc700bcc;color:#ffedc7}
+#hud #eye svg{width:1.55em;height:1.55em}
+#hud #exitCar{color:#001d26;background:#7deadd;border:1px solid #cfffee;border-radius:6px;box-shadow:0 4px 12px #03192252}
+#hud #brake{display:flex;flex-direction:column;gap:1px;color:#ffdfce;border-color:#ffac8f;background:#4a1a19a8;font-size:max(10px,calc(var(--diam)*.19))}
+#hud #brake svg{height:2.2em;width:2.2em}
+#hud #brake.active{background:#c44120ef}
+#gas{color:#95f9e4;border-color:#a2f8e7}
+#steerL svg,[data-key=steerL] svg{rotate:-90deg}
+#steerR svg,[data-key=steerR] svg{rotate:90deg}
+#reverse svg,[data-key=reverse] svg{rotate:180deg}
+#hud #carFire{color:#ffe5ae;border:2px solid #ffdaa3;background:#4f341e91}
+#hud.riding #sprint{display:none}
+#carAmmo{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:4px 10px;font-size:clamp(11px,2.7cqh,17px);color:#ffd882;background:#071a29c9;border-radius:4px}
+#hud #dashboard{width:min(34cqw,302px);bottom:var(--pb);line-height:1.25}
+#hud #watch{display:flex;gap:9px;align-items:center;padding:4px 8px;font-size:clamp(12px,3.3cqh,19px)}
+#watch button{height:40px;width:44px;color:#ffe1a0;background:#244151;border-radius:4px}
+#hud:has(#map.big) :is(#eye,#cockpit,#watch,#revive),#hud:has(#inventory:not([hidden])) :is(#eye,#revive),#hud.knocked #ground>:not(#life){visibility:hidden}
+.mobile #hud .touch[hidden]{display:none!important}
+#hud.knocked #stick{visibility:hidden!important}
+#hud:has(#squadbar:not([hidden])) #feed{pointer-events:none}
+#flash{z-index:12;pointer-events:none}
+#hud.knocked #task{top:24%}
+#hud #pause{z-index:4}
+#hud:has(#map.big) #pause{visibility:hidden}
+#hud #map:not(.big){z-index:4}
+#hud #carAmmo{top:17%;max-width:40cqw}
+#editHUD,#pauseHUD{color:#ffda8d}
+#controlDesk{position:absolute;inset:0;z-index:15;display:grid;grid-template-rows:auto minmax(0,1fr);
+ padding:var(--py) var(--px) var(--pb);background:radial-gradient(ellipse at top left,#193b4c,#071721 76%);color:#eff7ff;
+ font:700 clamp(12px,min(1.9cqw,3.45cqh),17px)/1.22 Space,system-ui;--edge:#355565;--hh:clamp(34px,9.7cqh,52px)}
+#controlDesk header,#controlDesk nav,#layoutPane footer{display:flex;align-items:center;gap:clamp(5px,1.3cqw,22px)}
+#controlDesk header{border-bottom:1px solid var(--edge);padding-bottom:1.6cqh}
+#controlDesk header>svg{color:var(--gold);font-size:1.28em;margin-inline:1cqw}
+#controlDesk nav{margin-right:auto;gap:0;height:var(--hh);background:#081d29;border-radius:6px}
+#controlDesk header button{height:var(--hh);padding:0 1.6cqw;color:#b5d3de}
+#controlDesk nav button[aria-pressed=true]{background:#294a58;color:#ffda87;box-shadow:inset 0 -3px var(--gold)}
+#controlDesk #saveHUD{color:#101c23;font-size:clamp(16px,5cqh,27px);padding-inline:3cqw}
+#controlDesk #cancelHUD{padding-inline:1cqw;font-size:1.2em}
+#layoutPane{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1.8cqh;padding-top:1.8cqh}
+#layoutArea{position:relative;min-height:0;display:grid;place-items:center;grid-template:100% / 100%}
+#touchPreview{position:relative;isolation:isolate;outline:1px solid #578597;box-shadow:0 7px 30px #020c15aa;touch-action:none;
+ background:linear-gradient(0deg,#001221bd,#07223591),url(riverfront.webp) center/cover}
+#touchPreview:before{content:'';position:absolute;inset:0;background:linear-gradient(#c8f3ff20 1px,transparent 1px),linear-gradient(90deg,#c8f3ff20 1px,transparent 1px);background-size:10% 20%}
+.sampleMap{position:absolute;right:2%;top:3%;height:24%;aspect-ratio:1;background:linear-gradient(137deg,transparent 43%,#b6e9e980 44% 48%,transparent 49%),#28687a66;border:1px solid #b4e6fa88;border-radius:4px}
+.sampleMeter{position:absolute;bottom:6%;width:27%;left:36.5%;border-top:3px solid #7feaf0;border-bottom:4px solid white;height:4%;opacity:.75}
+#touchPreview button{position:absolute;border-radius:50%;transform:translate(-50%,-50%);translate:none;touch-action:none;cursor:grab;
+ border:1.5px solid #e8f6ffbd;background:#061d2ebf;opacity:var(--alpha);font-size:calc(var(--diam)*.39);line-height:1.05}
+#touchPreview button:is([data-key=ride],[data-key=exitCar],[data-key=revive],[data-key=openloot]){border-radius:4px;font-size:calc(var(--diam)*.31)}
+#touchPreview .miniStick:after{content:'';width:44%;height:44%;border-radius:50%;background:white}
+#touchPreview button[aria-pressed=true]{z-index:1;color:#ffe8a4;background:#835215d4;border-color:#ffcb57;outline:2px solid #ffbf32;outline-offset:2px}
+#layoutPane footer{justify-content:center;background:#102b39;border:1px solid var(--edge);border-radius:6px;padding:1.1cqh 1.5cqw;gap:3cqw}
+#controlDesk select{background:#071c27;color:white;color-scheme:dark;border:1px solid #466576;border-radius:4px;padding:0 .6em;font:inherit;height:var(--hh);width:100%}
+#controlDesk #pickHUD{width:19cqw}
+#layoutPane label{width:20cqw}
+#dragTip{color:#a4c9d6;max-width:22cqw;font-size:.9em}
+#controlDesk label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.4cqh .4em}
+#controlDesk input{grid-column:1/-1;width:100%;min-width:0;height:clamp(20px,5.4cqh,34px);margin:0;accent-color:#ffc450;cursor:pointer;touch-action:none}
+#controlDesk output{color:#87e9ee;font-variant-numeric:tabular-nums}
+#sensePane{display:grid;grid-template-columns:1fr .9fr 1.22fr;gap:1.5cqw;padding:2cqh 0;overflow:auto;touch-action:pan-y}
+#sensePane>div{background:linear-gradient(145deg,#183845,#0c2331);border:1px solid var(--edge);border-radius:6px;padding:2cqh 1.8cqw;min-width:0}
+#sensePane h3{color:#ffcd6f;font:var(--display);font-size:clamp(17px,5cqh,32px);letter-spacing:.045em;text-transform:uppercase;margin:0 0 2cqh}
+#sensePane label{margin-top:clamp(3px,2.1cqh,22px)}
+#sensePane p{color:#b1d1df;font-size:.9em;margin:2cqh 0 0;line-height:1.42}
+@container(max-height:410px){
+ #sensePane label{margin-top:1cqh}
+ #sensePane>div{padding:1.3cqh 1.5cqw}
+ #sensePane h3{margin-bottom:.8cqh}
+ #controlDesk input{height:20px}
+ #hud:has(#zoneRange:not([hidden])) #comms{top:32%;right:10cqw}
+}
+@container(max-width:675px){
+ #controlDesk header>svg,#dragTip{display:none}
+ #layoutPane label{width:28cqw}
+ #controlDesk #pickHUD{width:25cqw}
+ #controlDesk header button{padding-inline:1.2cqw}
+ #controlDesk{font-size:11px}
+ #tools{gap:4px}
+}

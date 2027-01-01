@@ -18,11 +18,16 @@ function setup(g){
   place(c,o.x,o.z,o.a);return c;
  });
 }
+function aim(g,a,yaw,pitch){
+ const car=g.map.rides[a.ride];
+ if(!car||!Number.isFinite(yaw)||!Number.isFinite(pitch))return;
+ a.rideYaw=angle(yaw-car.a);a.yaw=angle(yaw);a.pitch=clamp(pitch,-.63,.22);
+}
 function sync(g,c){
  for(const i of [c.driver,c.passenger]){
   if(i<0)continue;
   const a=g.actors[i];
-  a.ride=c.id;a.x=c.x;a.z=c.z;a.y=0;a.yaw=c.a;a.pitch=-.21;
+  a.ride=c.id;a.x=c.x;a.z=c.z;a.y=0;a.yaw=angle(c.a+(a.rideYaw||0));
  }
 }
 function pack(g){
@@ -36,6 +41,9 @@ function unpack(g,rows=[]){
      hp<0||hp>100||fuel<0||fuel>100||![driver,passenger].every(i=>i===-1||Number.isInteger(i)&&g.actors[i]?.ride===id)||
      passenger>=0&&(driver<0||passenger===driver))throw Error('Invalid car frame');
   place(c,x,z,a);Object.assign(c,{speed:v,hp,fuel,driver,passenger,changed:true});
+  for(const i of [driver,passenger])if(i>=0){
+   const a=g.actors[i];aim(g,a,a.yaw,a.pitch);
+  }
   sync(g,c);
  }
  for(const a of g.actors)if(a.ride>=0){
@@ -75,13 +83,13 @@ function leave(g,a,forced=false){
  if(!spot)spot=g.map.near(c.x,c.z,.5);
  if(driver){c.speed=0;c.driver=c.passenger}
  c.passenger=-1;
- Object.assign(a,{ride:-1,x:spot.x,z:spot.z,y:0,pitch:-.055,move:0,vy:0});
+ Object.assign(a,{ride:-1,rideYaw:0,x:spot.x,z:spot.z,y:0,pitch:-.055,move:0,vy:0});
 }
 function toggle(g){
  const a=g.me;if(a.ride>=0)return leave(g,a);
  const c=nearby(g,a);if(!c)return;
  c[c.driver<0?'driver':'passenger']=a.i;c.changed=true;
- Object.assign(a,{ads:false,crouch:false,zoom:0,duck:0,move:0,kick:0,fire:0,healing:0,reloading:0,vy:0,parking:false});
+ Object.assign(a,{rideYaw:0,pitch:a.wep<0?-.21:-.07,ads:false,crouch:false,zoom:0,duck:0,move:0,kick:0,fire:0,healing:0,reloading:0,vy:0,parking:false});
  sync(g,c);
 }
 function damage(g,c,n,attacker){
@@ -110,9 +118,10 @@ function step(g,a,dt,input,predict){
  a.red=Math.max(0,a.red-dt);a.pip=Math.max(0,a.pip-dt);
  if(a.boost){a.boost=Math.max(0,a.boost-dt);a.hp=Math.min(100,a.hp+3*dt)}
  if(c.driver!==a.i){sync(g,c);return}
- const throttle=a.parking||!c.fuel?0:clamp(input.z||0,-1,1),steer=clamp(input.x||0,-1,1);
+ const brake=input.brake===true;
+ const throttle=brake||a.parking||!c.fuel?0:clamp(input.z||0,-1,1),steer=clamp(input.x||0,-1,1);
  const target=throttle*(throttle<0?7:24);
- const accel=(a.parking||target*c.speed<0?14:!throttle?7:5.8)*dt;
+ const accel=(brake?20:a.parking||target*c.speed<0?14:!throttle?7:5.8)*dt;
  c.speed+=clamp(target-c.speed,-accel,accel);
  const count=Math.max(1,Math.ceil(Math.abs(c.speed)*dt/.4)),d=c.speed*dt/count;
  for(let i=0;d&&i<count;i++){
@@ -132,5 +141,5 @@ function step(g,a,dt,input,predict){
   leave(g,a,!c.fuel);
  }
 }
-D.Cars={setup,pack,unpack,nearby,toggle,step,leave,damage,clear};
+D.Cars={aim,setup,pack,unpack,nearby,toggle,step,leave,damage,clear};
 })(globalThis.Drop);

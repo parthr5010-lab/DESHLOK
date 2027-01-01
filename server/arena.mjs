@@ -84,10 +84,11 @@ function play(room,g,id,p,now){
  player.actions=p.seq;
  const m=g.actors[id],c=p.keys||{};
  m.fpp=c.fpp===true;
- player.controls={x:input(c.x),z:input(c.z),sprint:c.sprint===true,fire:c.fire===true};
+ player.controls={x:input(c.x),z:input(c.z),sprint:c.sprint===true,fire:c.fire===true,brake:c.brake===true};
  player.lastInput=now;
  if(m.ride<0&&Number.isFinite(c.yaw))m.yaw=Sim.angle(input(c.yaw,Math.PI));
  if(m.ride<0&&Number.isFinite(c.pitch))m.pitch=Sim.clamp(c.pitch,-.93,.77);
+ if(m.ride>=0)Sim.Cars.aim(g,m,c.yaw,c.pitch);
  if(!Array.isArray(p.actions))return;
  // Clients never supply their coordinates, loot quantities, HP, team or a clock.
  for(const cmd of p.actions.slice(0,6)){

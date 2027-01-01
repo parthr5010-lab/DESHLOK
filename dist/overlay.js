@@ -40,7 +40,7 @@ function reset(map){
  for(const [,x,z] of map.places)arc(c,M(x),N(z),10,'#132937aa',true);
  particles=Array.from({length:135},()=>[r(),r(),.5+r()*.5]);
 }
-function minimap(g,t){
+function minimap(g,t,yaw){
  const c=radar,big=$('map').classList.contains('big'),m=g.me,z=g.zone;
  if(big===wasBig&&Math.abs(t-lastMap)<.055)return;
  lastMap=t;wasBig=big;
@@ -102,7 +102,7 @@ function minimap(g,t){
   const u=X(m.pin.x),w=Z(m.pin.z),r=big?12:20;
   line(c,X(v.x),Z(v.z),u,w,'#ffd851af',big?3:5);arc(c,u,w,r,'#4b2a14',true);arc(c,u,w,r-3,'#ffce35',true);arc(c,u,w,r*.4,'#512b1b',true);
  }
- c.save();c.translate(X(v.x),Z(v.z));c.rotate(v.air===3?g.flight.yaw:v.yaw);c.scale(big?.53:1,big?.53:1);
+ c.save();c.translate(X(v.x),Z(v.z));c.rotate(v.air===3?g.flight.yaw:yaw);c.scale(big?.53:1,big?.53:1);
  c.beginPath();
  const path=v.air===3?[[0,-40],[6,-28],[6,-9],[37,8],[36,16],[6,8],[4,24],[14,32],[14,37],[0,33],[-14,37],[-14,32],[-4,24],[-6,8],[-36,16],[-37,8],[-6,-9],[-6,-28]]:[[0,-32],[19,19],[0,11],[-19,19]];
  path.forEach(([x,y])=>c.lineTo(x,y));c.closePath();c.fillStyle=v.air===3?'#f9fcff':'#ffe05e';c.strokeStyle='#192738';c.lineWidth=7;c.stroke();c.fill();c.restore();
@@ -311,10 +311,10 @@ function skybox(cam){
  }
  c.restore();
 }
-function compass(g,w,h){
+function compass(g,w,h,yaw){
  const tiny=w<620,small=w<981||h<600;
  const c=fx,x=w/2,top=small?10:16,unit=tiny?Math.max(1.68,Math.min(2.15,(w/2-117)/30)):small?2.1:3.8;
- const deg=g.view.yaw*180/PI,limit=tiny?(w<374?20:28):49;
+ const deg=yaw*180/PI,limit=tiny?(w<374?20:28):49;
  const names=['N','NE','E','SE','S','SW','W','NW'];
  c.save();c.shadowColor='#062535';c.shadowBlur=3;c.shadowOffsetY=1;c.textAlign='center';
  c.font='700 '+(tiny?10:small?11:14)+'px Space,sans-serif';
@@ -350,12 +350,12 @@ function sights(g,cam){
   }
   c.restore();
  }
- if(g.danger>0||g.red>0){
+ if(g.view.danger>0||g.me.alive&&g.red>0){
    const fade=c.createRadialGradient(x,y,.23*Math.min(w,h),x,y,.55*Math.max(w,h));
-   fade.addColorStop(0,'#10263c00');fade.addColorStop(1,g.red?'rgba(255,48,31,'+Math.min(.79,g.red*3)+')':'#008aff99');
+   fade.addColorStop(0,'#10263c00');fade.addColorStop(1,g.me.alive&&g.red?'rgba(255,48,31,'+Math.min(.79,g.red*3)+')':'#008aff99');
    c.fillStyle=fade;c.fillRect(0,0,w,h);
  }
- if(g.me.ride<0&&!g.me.air&&g.state==='live'&&g.me.alive){
+ if(!cam.orbit&&!g.me.down&&(g.me.ride<0||g.me.wep>=0)&&!g.me.air&&g.state==='live'&&g.me.alive){
   const zoom=g.zoom>.45;
   if(!zoom&&g.wep===3)arc(c,x,y,Math.min(34,cam.focal*.074),'#fff9',false,1.7);
   if(zoom&&g.me.lens[g.wep]>1){
@@ -397,7 +397,7 @@ function sights(g,cam){
   }
   c.restore();
  }
- if(g.me.ride<0&&!g.me.air&&g.state==='live'&&g.me.alive){
+ if(!g.me.down&&g.me.ride<0&&!g.me.air&&g.state==='live'&&g.me.alive){
   c.save();c.textAlign='center';c.font='700 12px Space,sans-serif';
   for(const o of g.map.pickups){
    if(!o.live)continue;
@@ -423,9 +423,9 @@ function sights(g,cam){
   }
   c.restore()
  }
- compass(g,w,h);minimap(g,g.skyTime);
+ compass(g,w,h,cam.yaw);minimap(g,g.skyTime,cam.yaw);
 }
-function status(g,dt){
+function status(g,dt,yaw=g.view.yaw){
  const m=g.me,landing=!!m.air;
  const big=$('map').classList.contains('big');
  $('mapinfo').hidden=!big;
@@ -452,23 +452,30 @@ function status(g,dt){
  $('hands').hidden=m.wep!==-1;
  $('mag').hidden=$('scopebtn').hidden=$('reloadgun').hidden=m.wep<0;
  const car=g.map.rides[m.ride],near=car||D.Cars.nearby(g);
- $('ride').hidden=!near;$('dashboard').hidden=!car;
+ $('ride').hidden=!!car||!near;$('dashboard').hidden=$('cockpit').hidden=!car;
+ $('eye').hidden=g.view.air===3;
+ $('hud').classList.toggle('riding',!!car);
+ $('hud').classList.toggle('knocked',!!m.down);
  if(near)label('ride',tr(car?'Exit car':near.driver<0?'Drive':'Ride along')+(m.touch?'':'  [J]'));
  if(car){
   const driving=car.driver===m.i;
+  $('pedals').hidden=!driving;$('mountedGun').hidden=m.wep<0;
+  if(m.wep>=0)label('carAmmo',g.gun.name+' · '+(m.reloading?tr('Reloading'):m.loaded[m.wep]+' / '+m.reserve[m.wep]));
   label('speed',(car.speed<0?'R  ':'')+Math.round(Math.abs(car.speed)*3.6)+' km/h');
   label('gauges',tr('Fuel')+' '+Math.ceil(car.fuel)+'%   ·   '+tr('Car')+' '+Math.ceil(car.hp)+'%   ·   HP '+Math.ceil(m.hp));
-  label('driveHelp',tr(!driving?'Passenger':m.touch?'Move the stick to drive':'W/S accelerate or reverse · A/D steer'));
+  label('driveHelp',tr(!driving?'Passenger':m.touch?'Use pedals or stick':'WASD · Space to brake'));
  }
  $('revive').hidden=!!car||!!m.rescue||!g.allyInReach();
  label('mag',(m.lens[m.wep]||1)+'×');
  $('mag').setAttribute('aria-label',tr('Scope')+' '+m.lens[m.wep]+'×');
- $('stick').hidden=m.air===3;
- $('stick').style.opacity=m.air===3?'0':'1';
+ $('stick').hidden=m.air===3||!!m.down||!!car&&car.driver!==m.i;
  $('bagfill').style.height=Math.min(100,D.load(m)/D.capacity(m)*100)+'%';
  $('landing').hidden=!landing;$('ground').hidden=landing||!!car||!m.alive;$('stick').toggleAttribute('inert',!m.alive||m.air===3);
  $('stick').style.visibility=m.alive?'visible':'hidden';
- $('watch').hidden=!!m.alive;if(!m.alive)label('watch',tr('Spectating · {0}',g.view.name));
+ $('watch').hidden=!!m.alive;if(!m.alive){
+  label('watchName',tr('Spectating · {0}',g.view.name));
+  $('prevView').hidden=$('nextView').hidden=g.spectators().length<2;
+ }
  const sb=$('squadbar');sb.hidden=!g.squad;
  if(g.squad){
    const rows=g.actors.filter(a=>a!==m&&a.team===m.team).map(a=>'<div><em>'+ (a.i+1) +'</em>'+a.name+'<span>'+(a.down?tr('Knocked'):a.alive?Math.ceil(a.hp):tr('OUT'))+'</span><i style="width:'+Math.ceil(a.hp)+'%"></i></div>').join('');
@@ -498,7 +505,7 @@ function status(g,dt){
  if(live)label('round',ring.round+'/4');
  const text=live?time(g.until):landing?g.map.km+' × '+g.map.km+' km':tr(g.closing?'Move':'Zone')+' '+time(g.until);
  const s=zone.lastElementChild;if(s.textContent!==text)s.textContent=text;
- $('bearing').style.transform='rotate('+(atan(goal.x-view.x,goal.z-view.z)-view.yaw)+'rad)';
+ $('bearing').style.transform='rotate('+(atan(goal.x-view.x,goal.z-view.z)-yaw)+'rad)';
  $('zoneRange').hidden=!live||!distance;
  if(live&&distance)label('zoneRange',distance+' '+tr('m'));
  $('mapCircle').hidden=!live;

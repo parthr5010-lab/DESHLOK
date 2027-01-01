@@ -147,7 +147,17 @@ console.log('Concurrent 4v4 protocol seats, synchronized drops, squad-only messa
  const delayed=await req(402,poll);
  assert(delayed.frame.cars[0][6]<advanced.frame.cars[0][6],'slow sync discarded valid throttle');
  assert.equal(delayed.frame.cars[0][4],0,'stale input must brake');
- await req(401,{...poll,seq:4,actions:[['ride']]});
+ await req(401,{...poll,seq:4,keys:{z:1}});
+ time+=300;
+ const slow=await req(401,{...poll,seq:5,keys:{z:1,brake:true,yaw:1.23,pitch:-.045}});
+ assert(slow.frame.cars[0][4]>0);
+ time+=170;
+ const stopped=await req(402,poll);
+ assert.equal(stopped.frame.cars[0][4],0);
+ assert.equal(stopped.frame.cars[0][7],0);
+ assert.equal(stopped.frame.actors[0][3],1.23);
+ assert.equal(stopped.frame.cars[0][3],target.a);
+ await req(401,{...poll,seq:6,actions:[['ride']]});
  time+=500;
  const left=await req(402,poll);assert.equal(left.frame.cars[0][7],-1);assert.equal(left.frame.actors[0][24],-1);
  console.log('SQL flight to parked car, server-controlled throttle, checkpoint, second view and braking passed');

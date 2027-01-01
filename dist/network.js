@@ -18,7 +18,7 @@ function snapshot(g,index,events){
 }
 function restore(g,p){
  if(!Array.isArray(p.actors)||p.actors.length!==g.actors.length||!Array.isArray(p.kit)||!Array.isArray(p.events)||!['live','landing','over'].includes(p.state))throw Error('Bad frame');
- const m=g.me,prev={ride:m.ride,air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
+ const m=g.me,prev={ride:m.ride,offset:m.rideYaw||0,air:m.air,yaw:m.yaw,pitch:m.pitch,x:m.x,z:m.z};
  for(const key of ['clock','skyTime','started','zone','closing','until','state','traces','floating'])g[key]=p[key];
  if(p.lighting!==undefined)g.setLighting(p.lighting,p.lightStart);
  else g.syncLight();
@@ -31,6 +31,7 @@ function restore(g,p){
    a.wep=a.wep===-1?-1:slot(a.wep);a.alive=a.hp>0;if(a.alive)g.left++;
  });
  D.Cars.unpack(g,p.cars);
+ if(m.alive&&m.ride>=0&&m.ride===prev.ride)D.Cars.aim(g,m,g.map.rides[m.ride].a+prev.offset,prev.pitch);
  if(m.alive&&m.air===prev.air&&m.ride<0&&prev.ride<0){
    // Smooth network corrections while keeping the local view under the player's thumb.
    if(Math.hypot(m.x-prev.x,m.z-prev.z)<2.7){m.x+=.56*(prev.x-m.x);m.z+=.56*(prev.z-m.z)}
@@ -56,7 +57,7 @@ function restore(g,p){
 function act(g,cmd,k){
  if(!g.me.alive||g.me.down||g.me.rescue)return;
  if(cmd==='ride')return D.Cars.toggle(g);
- if(g.me.ride>=0&&cmd!=='mark')return;
+ if(g.me.ride>=0&&!['mark','shoot','reload'].includes(cmd))return;
  if(cmd==='exit')g.exit();
  else if(cmd==='mark')g.mark(k);
  else if(cmd==='optic')g.optic(k);
@@ -188,8 +189,10 @@ class Room{
    if(!this.started||p.t!=='keys'||!this.game||!this.peers.includes(h))return;
    const g=this.game,a=g.actors[h.id];if(!a.alive)return;
    a.fpp=p.fpp===true;
-   const c=this.inputs[h.id]={x:finite(p.x),z:finite(p.z),fire:!!p.fire,sprint:!!p.sprint};
-   if(a.ride<0){a.yaw=angle(finite(p.yaw,3.15));a.pitch=finite(p.pitch,.93)}h.lastInput=h.last;
+   const c=this.inputs[h.id]={x:finite(p.x),z:finite(p.z),fire:!!p.fire,sprint:!!p.sprint,brake:p.brake===true};
+   if(a.ride<0){a.yaw=angle(finite(p.yaw,3.15));a.pitch=finite(p.pitch,.93)}
+   else D.Cars.aim(g,a,p.yaw,p.pitch);
+   h.lastInput=h.last;
    if(p.action&&h.last-(h.lastAction||0)>25){
      h.lastAction=h.last;g.with(h.id,()=>act(g,p.action,p.k));
    }

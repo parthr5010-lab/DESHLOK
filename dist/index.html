@@ -6,16 +6,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="game.webmanifest?v=19">
+<link rel="manifest" href="game.webmanifest?v=20">
 <link rel="apple-touch-icon" href="launcher-192.png">
 <meta name="theme-color" content="#081d29">
 <meta name="description" content="Online Battle Royale on mapped Indian streets. Join a real solo, duo or squad room.">
 <title>DESHLOK · The Indian Open World</title>
 <meta name="author" content="Aarambh Interactive">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=19">
-<link rel="stylesheet" href="india.css?v=19">
-<link rel="stylesheet" href="motion.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="india.css?v=20">
+<link rel="stylesheet" href="motion.css?v=20">
+<link rel="stylesheet" href="controls.css?v=20">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
@@ -30,6 +31,10 @@
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
 <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></symbol>
+<symbol id="eyeIcon" viewBox="0 0 24 24"><path d="M1 12q11-16 22 0-11 16-22 0Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+<symbol id="tuneIcon" viewBox="0 0 24 24"><path d="M3 5h3m6 0h9M3 12h10m6 0h2M3 19h5m6 0h7"/><circle cx="9" cy="5" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="11" cy="19" r="2.5"/></symbol>
+<symbol id="pedalIcon" viewBox="0 0 24 24"><path d="M4 12l8-8 8 8M4 20l8-8 8 8"/></symbol>
+<symbol id="brakeIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M4 4Q-2 12 4 20M20 4Q26 12 20 20M12 8v5m0 3v.1"/></symbol>
 <symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1.2 6q.6 5-4 2L15 15H9l-3 3q-5 3-4-2l1-6q1-5 5-5zM6 10.5h4M8 8.5v4m7-2h.1M18 9h.1"/></symbol>
 <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8"/></symbol>
 <symbol id="scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5M12 12h.01"/></symbol>
@@ -62,6 +67,7 @@
  <div id="tools">
   <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
   <button id="installApp" hidden class="icon" aria-label="Install app" title="Install app"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
+  <button id="editHUD" class="icon" aria-label="Controls" title="Controls"><svg><use href="#tuneIcon"/></svg></button>
   <button id="guide" class="icon" aria-label="How to play" title="How to play"><svg><use href="#pad"/></svg></button>
   <button class="icon audio" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
   <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
@@ -103,9 +109,28 @@
    <button id="callMenu" aria-label="Squad messages" class="icon"><svg><use href="#radioicon"/></svg></button>
    <div id="calls" hidden><button>On my way</button><button>Need supplies</button><button>Enemy spotted</button><button>Regroup</button></div>
   </div>
+  <button id="eye" class="circle" aria-label="Free look" title="Free look"><svg><use href="#eyeIcon"/></svg></button>
+  <div id="cockpit" hidden>
+   <button id="exitCar">Exit car</button>
+   <div id="pedals">
+    <button id="steerL" class="circle" aria-label="Steer left" title="Steer left"><svg><use href="#pedalIcon"/></svg></button>
+    <button id="steerR" class="circle" aria-label="Steer right" title="Steer right"><svg><use href="#pedalIcon"/></svg></button>
+    <button id="gas" class="circle" aria-label="Accelerate" title="Accelerate"><svg><use href="#pedalIcon"/></svg></button>
+    <button id="reverse" class="circle" aria-label="Reverse" title="Reverse"><svg><use href="#pedalIcon"/></svg></button>
+    <button id="brake" class="circle" aria-label="Brake" title="Brake"><svg><use href="#brakeIcon"/></svg>Brake</button>
+   </div>
+   <div id="mountedGun">
+    <button id="carFire" class="circle" aria-label="Fire" title="Fire"><svg><use href="#bullet"/></svg></button>
+    <button id="carReload" class="circle" aria-label="Reload" title="Reload"><svg><use href="#reload"/></svg></button>
+    <span id="carAmmo"></span>
+   </div>
+  </div>
   <button id="ride" hidden>Drive</button>
   <div id="dashboard" hidden><strong id="speed"></strong><span id="gauges"></span><small id="driveHelp"></small></div>
-  <div id="practiceFlag" hidden></div><button id="revive" class="primary" hidden>Revive</button><div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden></div>
+  <div id="practiceFlag" hidden></div><button id="revive" class="primary" hidden>Revive</button><div id="feed"></div><div id="squadbar" hidden></div><div id="watch" hidden>
+   <button id="prevView" aria-label="Previous player"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="watchName"></span>
+   <button id="nextView" aria-label="Next player"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
   <button id="lightkey" aria-label="Time of day"><svg aria-hidden="true"><use href="#sunicon"/></svg><span></span></button>
   <button id="pause" class="icon" aria-label="Pause"><svg><use href="#pauseicon"/></svg></button>
   <button id="map" aria-label="Toggle battle map"><canvas width="512" height="512"></canvas></button>
@@ -155,6 +180,31 @@
     <div id="loadbar"><i></i></div><div id="items"></div>
     <button id="takeall" class="primary">Take supplies</button>
    </section>
+  </div>
+ </div>
+</section>
+<section id="controlDesk" role="dialog" aria-modal="true" aria-label="Controls" hidden>
+ <header>
+  <svg aria-hidden="true"><use href="#tuneIcon"/></svg>
+  <nav><button data-tab="foot">On foot</button><button data-tab="car">Vehicle</button><button data-tab="sense">Sensitivity</button></nav>
+  <button id="clearHUD">Reset</button>
+  <button id="saveHUD" class="primary">Save</button>
+  <button id="cancelHUD" aria-label="Cancel"><svg><use href="#close"/></svg></button>
+ </header>
+ <div id="layoutPane">
+  <div id="layoutArea"><div id="touchPreview"><div class="sampleMap"></div><div class="sampleMeter"></div></div></div>
+  <footer>
+   <select id="pickHUD" aria-label="Button"></select>
+   <label><span>Size</span><output></output><input id="sizeHUD" type="range" min="70" max="165" step="5"></label>
+   <label><span>Opacity</span><output></output><input id="opacityHUD" type="range" min="25" max="100" step="5"></label>
+   <span id="dragTip">Drag a button to move it</span>
+  </footer>
+ </div>
+ <div id="sensePane" hidden>
+  <div><h3>Camera</h3><div id="generalSense"></div></div>
+  <div><h3>Scope</h3><div id="scopeSense"></div></div>
+  <div><h3>Recoil</h3><select id="pickGun" aria-label="Weapon"></select><div id="gunSense"></div>
+   <p>Higher pull sensitivity needs a shorter swipe to counter recoil. Online weapon kick stays fixed.</p>
   </div>
  </div>
 </section>
@@ -251,6 +301,8 @@
   </div>
   <p id="appInfo" hidden>Maps and bot training are available offline. Online matches need a connection.</p>
   <p>White circle · Next safe zone. Blue area · Damage. Four timed rounds.</p>
+  <p>Drag the eye to look around, even when knocked. Release to return. Use the arrows to change players after elimination.</p>
+  <p>J enters or exits a car. WASD drives. Hold Space to brake or hold Z and drag to look around. Use [ and ] to spectate.</p>
   <p id="connectionGuide">Find match pairs players on the same map and team size. Private rooms fill teams in join order. The host runs the match. No bots.</p>
   <p>Each map covers a 2 km square. Outside these sectors, geographical coverage is unavailable. Streets and building shapes are simplified. Shop signs, heights and vehicles may be fictional.</p>
   <p>Choose Day, Rainy night or Auto in the lobby or pause menu. Auto switches every 30 seconds.</p>
@@ -302,6 +354,7 @@
    <button class="icon full" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
    <button class="icon language" aria-label="Language" title="Language"><svg><use href="#globe"/></svg><span>English</span></button>
    <button id="voice" class="icon" aria-label="Voice"><svg><use href="#radioicon"/></svg></button>
+   <button id="pauseHUD" class="icon" aria-label="Controls" title="Controls"><svg><use href="#tuneIcon"/></svg></button>
    <button id="how" class="icon" aria-label="How to play"><svg><use href="#pad"/></svg></button>
   </div>
   <button class="primary" id="resume">Resume</button>
@@ -326,5 +379,5 @@
 </button>
 <div id="flash" role="status" hidden></div>
 </div></div>
-<script src="brand.js?v=19"></script><script src="locations.js?v=19"></script><script src="island.js?v=19"></script><script src="locale.js?v=19"></script><script src="india.js?v=19"></script><script src="vehicles.js?v=19"></script><script src="match.js?v=19"></script><script src="render.js?v=19"></script><script src="scenery.js?v=19"></script><script src="cities.js?v=19"></script><script src="wardrobe.js?v=19"></script><script src="clothes.js?v=19"></script><script src="training.js?v=19"></script><script src="actors.js?v=19"></script><script src="overlay.js?v=19"></script><script src="vendor/peer.js?v=19"></script><script src="network.js?v=19"></script><script src="online.js?v=19"></script><script src="motion.js?v=19"></script><script src="setup.js?v=19"></script><script src="inventory.js?v=19"></script><script src="game.js?v=19"></script>
+<script src="brand.js?v=20"></script><script src="locations.js?v=20"></script><script src="island.js?v=20"></script><script src="locale.js?v=20"></script><script src="india.js?v=20"></script><script src="vehicles.js?v=20"></script><script src="match.js?v=20"></script><script src="render.js?v=20"></script><script src="scenery.js?v=20"></script><script src="cities.js?v=20"></script><script src="wardrobe.js?v=20"></script><script src="clothes.js?v=20"></script><script src="training.js?v=20"></script><script src="actors.js?v=20"></script><script src="overlay.js?v=20"></script><script src="vendor/peer.js?v=20"></script><script src="network.js?v=20"></script><script src="online.js?v=20"></script><script src="motion.js?v=20"></script><script src="setup.js?v=20"></script><script src="inventory.js?v=20"></script><script src="controls.js?v=20"></script><script src="game.js?v=20"></script>
 </body></html>

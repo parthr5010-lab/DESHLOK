@@ -23,6 +23,11 @@ async function match(teamSize,count,quick){
  const hg=host.game;assert.equal(hg.left,count);assert.equal(hg.teams,count/teamSize);
  assert(hg.actors.every(a=>a.human));assert.equal(hg.actors.length,count);
  for(const [j,c]of clients.entries()){assert.equal(c.id,j+1);assert.equal(c.game.me.team,Math.floor(c.id/teamSize));assert.equal(c.game.map.geo.id,arena)}
+ clients[0].control={brake:true,z:1};clients[0].action();
+ assert.equal(host.inputs[1].brake,true);
+ clients[0].control={brake:'yes'};clients[0].action();
+ assert.equal(host.inputs[1].brake,false);
+ clients[0].control={};
  hg.mark([10,-8]);hg.exit();clients[0].action('exit');assert.equal(hg.actors[1].air,2);
  for(let j=0;j<4600;j++)hg.step(1/60,{},host.inputs);
  assert(hg.actors.every(a=>!a.air));

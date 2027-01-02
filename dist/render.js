@@ -13,7 +13,7 @@ class Mesh{
  set(x=0,y=0,z=0,a=0){
    this.x=x;this.y=y;this.z=z;this.c=cos(a);this.s=sin(a);return this;
  }
- reset(){this.count=0;this.tint=0;this.mat=0;this.faceSample=null;if(this.skinSamples)this.skinSamples.length=0;this.set();return this}
+ reset(){this.count=0;this.blob=null;this.tint=0;this.mat=0;this.faceSample=null;if(this.skinSamples)this.skinSamples.length=0;this.set();return this}
  add(x,y,z,col){
    const n=this.count;
    if(n>=this.data.length){
@@ -190,7 +190,7 @@ function createGpu(gl){
  }`;
  const fs=(deriv?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;
  varying vec3 pos,albedo,local;varying float mat,depth;
- uniform vec3 eye,mist;uniform vec2 size;uniform float mirror,night,alt,moving;
+ uniform vec3 eye,mist;uniform vec2 size;uniform float mirror,night,alt,moving;uniform vec4 blob;
  uniform sampler2D asphalt,wall,signage,reflected,environment,field,atlas;
  vec3 sky(vec3 d){
   vec2 uv=vec2(atan(d.x,d.z)*.159155+.5,asin(clamp(d.y,-1.,1.))*.31831+.5);
@@ -298,6 +298,10 @@ function createGpu(gl){
   float haze=clamp((depth-32.)/mix(530.,4600.,clamp(alt/315.,0.,1.)),0.,.97);
   if(material==9.)haze=min(.82,haze);
   if(material!=5.&&material!=6.&&material!=10.)color*=mix(vec3(1.),vec3(1.17,.89,.76),4.*night*(1.-night));
+  if(moving<.5&&blob.w>0.&&abs(pos.y-blob.z)<.04){
+   vec2 delta=(pos.xz-blob.xy)*vec2(2.,2.65);
+   color*=1.-blob.w*(1.-smoothstep(0.,1.,dot(delta,delta)));
+  }
   gl_FragColor=vec4(mix(color,mist,haze),1.-moving);
  }`;
  const quad='attribute vec2 a;varying vec2 uv;void main(){uv=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
@@ -335,7 +339,7 @@ function createGpu(gl){
   const u={p};for(const k of names.split(' '))u[k]=gl.getUniformLocation(p,k);return u;
  }
  const common='size focus rt fwd up night environment ';
- const U=program(vs,fs,common+'eye mist mirror alt moving asphalt wall signage reflected field atlas'),P=program(quad,post,common+'blur scene');
+ const U=program(vs,fs,common+'eye mist mirror alt moving blob asphalt wall signage reflected field atlas'),P=program(quad,post,common+'blur scene');
  const textures=[];
  function tex(n,source){
   const t=textures[n]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,t);
@@ -430,6 +434,9 @@ function createGpu(gl){
    gl.uniform1f(u.night,c.dark??Number(c.night));gl.uniform1i(u.environment,3);
   }
   use(U);
+  const shadow=dynamic.blob;
+  if(shadow)gl.uniform4f(U.blob,shadow[0],shadow[1],shadow[2],shadow[3]);
+  else gl.uniform4f(U.blob,0,0,0,0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,world.indian?facades:textures[2]);
   gl.uniform3f(U.eye,c.x,c.y,c.z);gl.uniform3f(U.mist,(c.fog>>16)/255,((c.fog>>8)&255)/255,(c.fog&255)/255);
   gl.uniform1f(U.alt,c.alt);gl.uniform1i(U.field,6);gl.uniform1i(U.atlas,7);gl.uniform1i(U.asphalt,0);gl.uniform1i(U.wall,1);gl.uniform1i(U.signage,2);
@@ -683,11 +690,30 @@ class Scanline{
     pix[i]=0xff000000|(blue<<16)|(green<<8)|red;
   }
  }
+ // Depth-test the radial falloff against the visible track. It never
+ // darkens a wall in front of the runner, even on the Canvas renderer.
+ shadow(c,[x,z,y,strength]){
+  const p=project(c,x,y,z);
+  if(!p)return;
+  const w=this.w,h=this.h,f=c.focal*h/c.h,ox=p.x*w/c.w,oy=p.y*h/c.h;
+  const radius=Math.ceil(.55*(f+Math.abs(ox-w/2)+Math.abs(oy-h/2))/Math.max(.08,p.d-.51));
+  for(let j=Math.max(0,Math.floor(oy-radius));j<Math.min(h,oy+radius);j++){
+   const v=(h*.5-j)/f;
+   for(let i=Math.max(0,Math.floor(ox-radius));i<Math.min(w,ox+radius);i++){
+    const index=j*w+i,d=1/this.depth[index],u=(i-w*.5)/f;
+    if(!Number.isFinite(d)||Math.abs(c.y+(c.fy+c.uy*v)*d-y)>.04)continue;
+    const dx=c.x+(c.fx+c.ux*v+c.rx*u)*d-x,dz=c.z+(c.fz+c.uz*v+c.rz*u)*d-z;
+    const t=dx*dx*4+dz*dz*7.0225;
+    if(t<1)this.color[index]=0xff000000|tone(this.color[index],1-strength*(1-t*t*(3-2*t)));
+   }
+  }
+ }
  render(c,a,b){
   if(a.terrain)loadAtlas();
   this.panels=a.panels;
   this.wet=c.reflect!==false&&c.night&&c.alt<42;
   this.color.fill(0);this.depth.fill(0);this.draw(c,a);this.draw(c,b);this.materials(c,b);
+  if(b.blob)this.shadow(c,b.blob);
   if(this.wet)this.rainMirror(c,a);
   else if(this.last){this.last=this.facades=null;this.reflection.panels=null}
   this.ctx.putImageData(this.image,0,0);

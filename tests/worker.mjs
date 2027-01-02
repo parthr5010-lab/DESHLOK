@@ -9,6 +9,9 @@ for(const [,file]of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js|svg|webmanife
  const r=await call('/'+file);
  assert(r.ok&&Buffer.from(await r.arrayBuffer()).equals(readFileSync('dist/'+file)),file);
 }
+const rig=await call('/models/runner.glb');
+assert.equal(rig.headers.get('Content-Type'),'model/gltf-binary');
+assert(Buffer.from(await rig.arrayBuffer()).equals(readFileSync('dist/models/runner.glb')));
 const facade=await call('/facades.webp');
 assert.equal(facade.headers.get('Content-Type'),'image/webp');
 assert(Buffer.from(await facade.arrayBuffer()).equals(readFileSync('dist/facades.webp')));

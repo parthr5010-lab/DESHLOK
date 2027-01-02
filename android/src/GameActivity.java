@@ -138,6 +138,7 @@ public final class GameActivity extends Activity {
             case "webmanifest":return "application/manifest+json";
             case "woff":return "font/woff";
             case "svg":return "image/svg+xml";
+            case "glb":return "model/gltf-binary";
             case "webp":return "image/webp";
             case "png":return "image/png";
             case "mp3":return "audio/mpeg";

@@ -11,8 +11,8 @@ const files=[];
 function collect(dir=''){
  for(const entry of readdirSync(join('dist',dir),{withFileTypes:true})){
   const path=join(dir,entry.name);
-  if(entry.isDirectory()&&['fonts','maps','vendor'].includes(path))collect(path);
-  if(entry.isFile()&&/^[a-zA-Z0-9._/-]+\.(js|css|woff|txt|webp|json|png|svg|webmanifest|mp3)$/.test(path))files.push(path);
+  if(entry.isDirectory()&&['fonts','maps','vendor','models'].includes(path))collect(path);
+  if(entry.isFile()&&/^[a-zA-Z0-9._/-]+\.(js|css|woff|txt|webp|json|png|svg|webmanifest|mp3|glb)$/.test(path))files.push(path);
  }
 }
 collect();

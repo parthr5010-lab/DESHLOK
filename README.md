@@ -65,3 +65,20 @@ See [development progress](PROGRESS.md) for completed work, test boundaries and 
 ## Checks
 
 Run `npm test` from the project root with Node.js 24. It rebuilds the Worker and checks legacy gameplay, all sectors, the direct protocol, training, SQL-backed room state, concurrency, two automated client lifecycles and packaged routes. It does not measure physical-device frame rates or certify real 4v4 matches.
+
+## Runner · v21
+
+**Clothes → Model → Runner** is the default player. Select **Custom** to reuse the saved clothing pieces. Both use the saved face and hairstyle. The yellow pack follows the spine and has no inventory capacity of its own. Loot still controls carry limits. The mobile and browser clients ship the model and loader locally.
+
+- The binary at `dist/models/runner.glb` has a 17-bone skin, a Spine-mounted pack and a looping Idle clip. Rebuild this original asset with `python3 tools/runner.py` using NumPy.
+- `dist/runner.js` samples the Three.js animation and leg and arm poses for the existing renderers. The in-game Head socket displays the saved portrait. The traditional camera, physics and collision code still own the actor. Every GLB mesh has castShadow enabled. The renderers implement soft ground contact with a depth-aware blob.
+- If loading fails, the player box remains and the message gives the model URL and reason. Restore the packaged asset or fix the server route, then reload. Run `npm test` to check the real GLB, placement, motion, fallback, server response and offline packaging.
+
+To rebuild the offline Three.js bundle, run these commands from a clean development checkout. The shipped game requires no npm install.
+
+```sh
+npm install --no-save --package-lock=false three@0.180.0 esbuild@0.25.10
+echo 'export {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";export {AnimationMixer, Box3,Vector3,Quaternion,Matrix4} from "three";' | node_modules/.bin/esbuild --bundle --minify --format=iife --global-name=RunnerKit --footer:js="globalThis.RunnerKit=RunnerKit;" --outfile=dist/vendor/rig.js
+sed -i 's/[[:blank:]]*$//' dist/vendor/rig.js
+cp node_modules/three/LICENSE dist/vendor/three-license.txt
+```

@@ -675,6 +675,8 @@ function draw(dt){
  c.speed=c.lean?0:car?Math.max(0,Math.abs(car.speed)-12)*.00046:g.view.air===3?.0028:g.view.air===2&&g.view.vy<-30?.006:0;
  const key=D.sceneKey(g.map,c);
  if(worldId!==key){world=D.landscape(g.map,c,!!renderer.gpu);worldId=key}
+ if(D.Runner&&g.view.human&&!g.view.air&&g.view.ride<0&&g.view.look?.model===0)
+  c.track=D.Runner.floor(world,g.view.x,g.view.z);
  O.skybox(c);mesh.skinUV=!!renderer.gpu;D.actors(mesh,g,c,g.skyTime);renderer.send(c,world,mesh);O.sights(g,c);O.status(g,dt,c.yaw);inv.update(g);
 }
 function frame(){

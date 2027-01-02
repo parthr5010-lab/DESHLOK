@@ -1,13 +1,13 @@
 (function(D){
 'use strict';
 const $=id=>document.getElementById(id),{styles,clean}=D.Wardrobe;
-const labels={gender:'Character',face:'Face',hair:'Hairstyle',shirt:'Shirt',jacket:'Jacket',outfit:'Outfit',pants:'Pants',boots:'Shoes',gloves:'Gloves',accessory:'Accessory'};
+const labels={model:'Model',gender:'Character',face:'Face',hair:'Hairstyle',shirt:'Shirt',jacket:'Jacket',outfit:'Outfit',pants:'Pants',boots:'Shoes',gloves:'Gloves',accessory:'Accessory'};
 function dresser(prefs,save){
  let current,angle=Math.PI,zoom=false,renderer,frame,drag,turning=true,tick=0,walking=0,run=0,weight=0,phase=0;
  const canvas=$('model'),list=$('pieces'),mesh=new D.Mesh(20000),stage=new D.Mesh(256);
  stage.taper(0,-.056,0,.625,.619,.051,0x283338,48);
  stage.taper(0,-.077,0,.638,.635,.022,0xad753b,48);
- stage.oval(.018,.004,0,.325,.165,0x101619,24);
+
  function render(t){
   if($('clothes').hidden)return;
   frame=requestAnimationFrame(render);
@@ -23,8 +23,11 @@ function dresser(prefs,save){
   if(!renderer)renderer=new D.Scanline(canvas);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;renderer.resize(width,height)}
   const user={i:0,x:0,y:0,z:0,duck:0,air:0,stride:phase,move:weight,run,yaw:angle,pitch:0,wep:-1,armor:0,bag:0};
-  mesh.reset().set(0,0,0,angle);D.Wardrobe.body(mesh,user,current,2,t/1000,zoom);
-  const cam=D.setCamera({x:0,y:zoom?1.569:.91,z:zoom?-.67:-2.31,fx:0,fy:0,fz:1,rx:1,rz:0,ux:0,uy:1,uz:0,view:.79,alt:0,studio:true,night:false,dark:0,fog:0x32414a},width,height);
+  mesh.reset().set(0,0,0,angle);
+  mesh.blob=[0,0,-.005,.64];
+  const model=current.model===0?D.Runner:D.Wardrobe;
+  model.body(mesh,user,current,2,t/1000,zoom);
+  const cam=D.setCamera({x:0,y:zoom?1.569:.91,z:zoom?-.67:current.model===0?-2.48:-2.31,fx:0,fy:0,fz:1,rx:1,rz:0,ux:0,uy:1,uz:0,view:.79,alt:0,studio:true,night:false,dark:0,fog:0x32414a},width,height);
   renderer.render(cam,stage,mesh);
  }
  function spin(on){turning=on;$('rotateModel').setAttribute('aria-pressed',String(on))}
@@ -44,7 +47,10 @@ function dresser(prefs,save){
   drag={x:e.clientX,y:e.clientY};
  };
  canvas.onpointercancel=canvas.onlostpointercapture=canvas.onpointerup=()=>{drag=null};
- const sync=()=>{for(const s of list.querySelectorAll('select'))s.value=current[s.name]};
+ const sync=()=>{for(const s of list.querySelectorAll('select')){
+  s.value=current[s.name];
+  s.parentNode.hidden=current.model===0&&!['model','gender','face','hair'].includes(s.name);
+ }};
  $('resetModel').onclick=()=>{current=clean();sync();walk(false);angle=Math.PI};
  return {
   open(){
@@ -52,10 +58,10 @@ function dresser(prefs,save){
    for(const [key,options] of Object.entries(styles)){
     const row=document.createElement('label'),s=document.createElement('select');
     row.textContent=D.locale.t(labels[key]);s.name=key;options.forEach((label,i)=>s.add(new Option(D.locale.t(label),i)));
-    s.value=current[key];s.onchange=()=>{current[key]=Number(s.value);if(['gender','hair','face'].includes(key)){angle=Math.PI;spin(false)}};
+    s.value=current[key];s.onchange=()=>{current[key]=Number(s.value);sync();if(['gender','hair','face'].includes(key)){angle=Math.PI;spin(false)}};
     row.appendChild(s);list.appendChild(row)
    }
-   cancelAnimationFrame(frame);frame=requestAnimationFrame(render);
+   sync();cancelAnimationFrame(frame);frame=requestAnimationFrame(render);
   },
   apply(){prefs.appearance=clean(current);save()},
   stop(){cancelAnimationFrame(frame);drag=null}

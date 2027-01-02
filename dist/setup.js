@@ -78,7 +78,7 @@ function setup(prefs,apply){
   $('levelname').textContent=row.city;$('placeTag').textContent=row.poi;
   $('stateTag').textContent=row.state+'  /  '+row.code;
   $('coordTag').textContent=row.lat.toFixed(4)+'° N  '+row.lon.toFixed(4)+'° E';
-  $('armname').textContent=t(D.Wardrobe.styles.outfit[prefs.appearance.outfit]);
+  $('armname').textContent=t(prefs.appearance.model===0?'Runner':D.Wardrobe.styles.outfit[prefs.appearance.outfit]);
   $('configroom').firstElementChild.textContent=mapTitle(prefs)+' · '+t('Fists');
   const canvas=$('sector').querySelector('canvas');
   ensure(row.id).then(d=>{if(current()===row)draw(canvas.getContext('2d'),d,164)}).catch(()=>{if(current()===row)$('coordTag').textContent='Map unavailable · Retry'});

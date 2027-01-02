@@ -2,15 +2,16 @@
 'use strict';
 const {sin,cos,len,clamp,tone,mix,PI}=D;
 const styles={
+ model:['Runner','Custom'],
  gender:['Male','Female'],face:['Umber','Warm','Deep'],hair:['Cropped','Side part','Tied back'],
  shirt:['Charcoal','Indigo','Khaki','Ivory'],jacket:['None','Field jacket','Sand jacket'],
  outfit:['Civilian','Tactical','Mountain'],pants:['Graphite','Olive','Denim','Sand'],
  boots:['Black boots','Brown boots','Trainers'],gloves:['Bare hands','Black gloves','Tan gloves'],
  accessory:['None','Maroon scarf','Sage scarf','Headset']
 };
-const defaults={gender:0,face:1,hair:1,shirt:0,jacket:0,outfit:1,pants:0,boots:0,gloves:1,accessory:1};
+const defaults={model:0,gender:0,face:1,hair:1,shirt:0,jacket:0,outfit:1,pants:0,boots:0,gloves:1,accessory:1};
 const clean=v=>Object.fromEntries(Object.entries(styles).map(([k,list])=>[k,Number.isInteger(v?.[k])&&list[v[k]]?v[k]:defaults[k]]));
-function uniform(i){return clean({gender:i%2,face:i%3,hair:(i+1)%3,shirt:i%4,pants:i%4,boots:i%3,outfit:i%3,accessory:i%4})}
+function uniform(i){return clean({model:1,gender:i%2,face:i%3,hair:(i+1)%3,shirt:i%4,pants:i%4,boots:i%3,outfit:i%3,accessory:i%4})}
 let pixels,portrait;
 if(typeof Image!=='undefined'){
  const image=portrait=new Image();
@@ -312,6 +313,36 @@ function rollSole(m,start,x,y,z,pitch){
   v[i]+=m.s*delta;v[i+1]+=h*(c-1)+d*s+raise;v[i+2]+=m.c*delta;
  }
 }
+function spare(m,a,dy,detail,pack=false){
+ // Keep the spare attached to the back, using its own length instead of the active gun.
+ if(detail&&a.wep>=0&&a.slots?.length>1){
+  const id=a.slots.find(i=>i!==a.wep),gun=D.weapons[id]?.base??id;
+  if(gun!=null){
+   const reach=[.97,.78,1.1,.96,.91,1.16][gun]||.94,z=pack||a.bag?-.376:-.188;
+   const rail=(t,w=0)=>[-.237+t*.49+w*.87,.803+dy+t*.872-w*.49,z];
+   m.beam(rail(.01),rail(.21),.052,0x2b3134,.081);
+   m.beam(rail(.18),rail(.61),.065,0x20282c,.087);
+   m.beam(rail(.45),rail(.651),.069,0x41453e,.068);
+   m.sleeve(rail(.62),rail(reach),.022,.015,0x212326,7);
+   m.beam(rail(.35,.018),rail(.305,.132),.044,0x303738,.061);
+   m.beam(rail(.21,-.067),rail(.41,-.067),.037,0x1d2328,.036);
+   m.beam(rail(.025,-.052),rail(.025,.052),.061,0x191c1d,.022);
+  }
+ }
+}
+function glide(m,start,cycle,sidestep){
+ const x=m.x,y=m.y,z=m.z,yaw=m._rot(),flutter=sin(cycle*5.8);
+  // Rotate the dressed rig into a belly-down glide about its waist.
+  const bank=.065*flutter-.108*sidestep,tilt=1.385+.036*sin(cycle*3.1);
+  const ct=cos(tilt),st=sin(tilt),cb=cos(bank),sb=sin(bank),cs=cos(yaw),sn=sin(yaw);
+  const v=m.data;
+  for(let j=start;j<m.count;j+=4){
+   const X=v[j]-x,Y=v[j+1]-y-1,Z=v[j+2]-z;
+   const u=X*cs-Z*sn,f=X*sn+Z*cs,h=Y*ct-f*st;
+   const right=u*cb-h*sb,front=f*ct+Y*st;
+   v[j]=x+cs*right+sn*front;v[j+1]=y+1+u*sb+h*cb;v[j+2]=z+cs*front-sn*right;
+  }
+}
 // The wardrobe and the live match use this same articulated mesh.
 function body(m,a,c,detail,time,close=false){
  const p=colors(c),d=a.duck||0,s=1-.103*c.gender,fire=a.fire||0;
@@ -473,21 +504,7 @@ function body(m,a,c,detail,time,close=false){
    for(let i=0;i<2;i++)m.box(0,bottom+.27+i*.038,-.295,.253,.016,.012,web);
   }
  }
- // Keep the spare attached to the back, using its own length instead of the active gun.
- if(detail&&armed&&a.slots?.length>1){
-  const id=a.slots.find(i=>i!==a.wep),gun=D.weapons[id]?.base??id;
-  if(gun!=null){
-   const reach=[.97,.78,1.1,.96,.91,1.16][gun]||.94,z=a.bag?-.376:-.188;
-   const rail=(t,w=0)=>[-.237+t*.49+w*.87,.803+dy+t*.872-w*.49,z];
-   m.beam(rail(.01),rail(.21),.052,0x2b3134,.081);
-   m.beam(rail(.18),rail(.61),.065,0x20282c,.087);
-   m.beam(rail(.45),rail(.651),.069,0x41453e,.068);
-   m.sleeve(rail(.62),rail(reach),.022,.015,0x212326,7);
-   m.beam(rail(.35,.018),rail(.305,.132),.044,0x303738,.061);
-   m.beam(rail(.21,-.067),rail(.41,-.067),.037,0x1d2328,.036);
-   m.beam(rail(.025,-.052),rail(.025,.052),.061,0x191c1d,.022);
-  }
- }
+ spare(m,a,dy,detail);
  const lift=clamp(a.pitch*.62,-.46,.42)+recoil*.077-reload*.24;
  for(const k of [-1,1]){
   const joint0=[.206*k*s,dy+1.383-.014*k*walk,-.014*k*walk];
@@ -531,20 +548,9 @@ function body(m,a,c,detail,time,close=false){
  const shift=detail?sin(lean)*.82:0;
  m.mat=0;m.set(x+m.s*shift,y,z+m.c*shift,yaw+look);
  skull(m,c,p,dy+(detail?(cos(lean)-1)*.82:0),detail,cycle,hit>.1,a.helmet,close,walk,diving);
- if(diving){
-  // Rotate the dressed rig into a belly-down glide about its waist.
-  const bank=.065*flutter-.108*sidestep,tilt=1.385+.036*sin(cycle*3.1);
-  const ct=cos(tilt),st=sin(tilt),cb=cos(bank),sb=sin(bank),cs=cos(yaw),sn=sin(yaw);
-  const v=m.data;
-  for(let j=start;j<m.count;j+=4){
-   const X=v[j]-x,Y=v[j+1]-y-1,Z=v[j+2]-z;
-   const u=X*cs-Z*sn,f=X*sn+Z*cs,h=Y*ct-f*st;
-   const right=u*cb-h*sb,front=f*ct+Y*st;
-   v[j]=x+cs*right+sn*front;v[j+1]=y+1+u*sb+h*cb;v[j+2]=z+cs*front-sn*right;
-  }
- }
+ if(diving)glide(m,start,cycle,sidestep);
  m.set(x,y,z,yaw);m.mat=oldMat;
  return {lift,dy};
 }
-Object.assign(D,{Wardrobe:{get portrait(){return pixels?portrait:null},styles,clean,defaults,uniform,colors,body,solve,footfall}});
+Object.assign(D,{Wardrobe:{get portrait(){return pixels?portrait:null},styles,clean,defaults,uniform,colors,body,solve,footfall,skull,glide,spare}});
 })(globalThis.Drop);

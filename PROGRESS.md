@@ -95,9 +95,17 @@ Node checks cover the presets, adaptive bounds, camera transitions, fists, all t
 - All 15 Node suites passed including 79 sector checks, 54-person squad training, room protocol, SQL controls, camera isolation and seat tests. Chrome tested the packaged page at 844 × 390 and 720 × 320, rotation, desktop mode, settings persistence across editor openings and Back. Local test fixtures exercised car entry, shots, braking, exit, knockdown and teammate switching. The remote preview ran at about 12–13 FPS in this test. This does not measure Samsung performance.
 - Android preview v20 has the v19 signing certificate, package ID and DEX. APK v2 and v3 verification had no warnings. All 121 client files matched staging, including all 79 unchanged map files. Physical phone installation, multi-finger feel, A35 FPS and live human matches still need field testing.
 
+## Rigged Runner · v21
+
+- Continued from GitHub 2dff015 and hosted v21 with the full-viewport intro. The default player now wears a black hoodie, dark jeans, yellow trainers and a cosmetic yellow backpack. The pack is a direct child of Spine. Existing face and hair choices work on the new head socket. Clothes → Model → Custom restores the earlier clothing controls.
+- Added the original 1.75 m GLB, 17-bone skin, Three.js GLTFLoader and AnimationMixer with looping Idle. Walk, run, crouch, jump, dive, parachute, melee and weapon poses use the game motion state. No simulation, hit tests, map files, profile keys or starting equipment were replaced. A missing or invalid model produces a box with an on-screen reason.
+- Cast shadows are enabled on every loaded mesh. WebGL and Canvas draw a soft contact shadow and sample the local walking surface. These renderers do not yet produce full skeletal shadow maps.
+- All 16 Node suites passed. The Khronos glTF validator returned zero errors and warnings. Four shader variants linked. Chrome previews covered the 844 × 390 and desktop wardrobe, outfit switch, movement, jump, glide and empty-handed landing in Ahmedabad. Remote browser training showed roughly 12–13 FPS. Physical A35 performance, installation and real human match testing remain open.
+- Android preview v21 uses the v20 package ID and signing certificate. The APK passed v2/v3 signature checks without warnings. All 125 bundled client files and the new DEX matched staging. All 79 map resources matched v20.
+
 ## Open work
 
-1. Improve shoulder, facial and hand deformation, equipment contact and collision. The procedural rig still needs more detailed skinning, expression control and motion capture for photorealism.
+1. Improve shoulder, facial and hand deformation, equipment contact and collision. The Runner and procedural Custom outfits still need more detailed skinning, expression control and motion capture for photorealism.
 2. Verify eight real players on different networks before increasing limits. In the earlier live WebRTC check signalling worked but a direct connection timed out. The new HTTPS path bypasses direct negotiation. Continuous dedicated servers, lag compensation, account authentication, stronger anti-cheat, cloud saves, friends, voice and free text chat remain open. Do not treat protocol tests as human matches.
 3. Extend verified geographic coverage. Reconstructed details include heights, façades, shops, signs and parked vehicles. Terrain is level in the play area. Outside terrain and regional satellite images provide context. Sectors load individually, without cross-border streaming.
 4. Improve steering around obstacles, suspension, cabin details and road navigation, pedestrians, richer interiors, prone movement, swimming, climbing, grenades, attachments, gyro, expanded weather and directional audio.

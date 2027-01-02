@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {extname} from 'node:path';
 import assert from 'node:assert/strict';
-const types={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.webmanifest':'application/manifest+json','.woff':'font/woff','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'};
+const types={'.glb':'model/gltf-binary','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.webmanifest':'application/manifest+json','.woff':'font/woff','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'};
 const text=file=>readFileSync(file,'utf8');
 const assets={};
 function visit(path=''){

@@ -12,6 +12,9 @@ const read=file=>readFileSync(join(root,file),'utf8');
 try{
  execFileSync(process.execPath,['android/bundle.mjs',tmp]);
  assert(!existsSync(join(root,'server')));
+ for(const file of ['models/runner.glb','runner.js','vendor/rig.js','vendor/three-license.txt']){
+  assert.deepEqual(readFileSync(join(root,file)),readFileSync(join('dist',file)));
+ }
  const html=read('index.html'),manifest=JSON.parse(read('game.webmanifest'));
  assert.match(html,/name="deshlok-native" content="android"/);
  assert.match(html,/name="match-service" content="https"/);

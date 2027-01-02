@@ -129,14 +129,18 @@ function person(m,a,game,cam){
  const mine=a===game.view,c=a.look||D.Wardrobe.defaults;
  const range=Math.hypot(a.x-cam.x,a.y+1-cam.y,a.z-cam.z);
  const far=!mine&&range>(cam.lean?10:cam.fine?24:16)*Math.max(1,(cam.focal||0)/650);
- if(a.y<9){
+ const runner=a.human&&c.model===0&&D.Runner;
+ const track=mine&&!a.air?(cam.track||0):0;
+ if(mine&&runner&&a.y<2&&!a.air)m.blob=[a.x,a.z,track,.58*(1-a.y/2)];
+ else if(a.y<9){
   m.set(a.x,.052,a.z,a.yaw);
   m.oval(0,0,0,.32,.222,game.map.night?0x162734:0x4c4637,10);
  }
  if(mine&&!cam.show)return;
  const accent=mine?paints[0]:a.team===game.me.team?0x49e6ff:paints[1+a.i%5];
- m.set(a.x,a.y,a.z,a.yaw);m.tint=a.hit>0&&!mine?.46:0;
- const {lift,dy}=D.Wardrobe.body(m,motion(a,game.skyTime),c,far?0:1,game.skyTime);
+ m.set(a.x,a.y+(runner?track:0),a.z,a.yaw);m.tint=a.hit>0&&!mine?.46:0;
+ const actor=motion(a,game.skyTime);
+ const {lift,dy}=runner?runner.body(m,actor,c,far?0:1,game.skyTime):D.Wardrobe.body(m,actor,c,far?0:1,game.skyTime);
  if(a.air===1)parachute(m,accent);
  else if(a.wep>=0){
    const gun=D.weapons[a.wep].base??a.wep,y=1.39+dy,L=[1.1,.83,1.26,1.04,1.24,1.46][gun],metal=0x1d2932,finish=lootColor['gun'+a.wep];
@@ -160,7 +164,9 @@ function person(m,a,game,cam){
 // action hit tests still use the authoritative eye, even when looking up or down.
 function hands(m,a,c,now){
  if(!c.first||a.zoom>.63)return;
- const look=a.look||D.Wardrobe.defaults,outfit=D.Wardrobe.colors(look),hand=outfit.glove;
+ const look=a.look||D.Wardrobe.defaults,outfit=D.Wardrobe.colors(look);
+ const runner=look.model===0,hand=runner?outfit.skin:outfit.glove;
+ if(runner)outfit.coat=0x1f2228;
  const bob=sin(a.stride)*a.move*.011,breath=sin(now*2)*.003;
  const lift=breath+bob-a.zoom*.24-((a.reloading||a.healing) ? .1 : 0);
  const pt=(x,y,z)=>[c.x+c.rx*x+c.ux*(y+lift)+c.fx*z,c.y+c.uy*(y+lift)+c.fy*z,c.z+c.rz*x+c.uz*(y+lift)+c.fz*z];
@@ -168,7 +174,7 @@ function hands(m,a,c,now){
  const fist=(k,x,y,z)=>{
   const forearm=pt(k*.26,-.32,.13),wrist=pt(x+k*.037,y-.065,z-.082);
   const along=t=>forearm.map((v,j)=>v+(wrist[j]-v)*t);
-  const bare=!look.jacket&&!look.outfit;
+  const bare=!runner&&!look.jacket&&!look.outfit;
   m.sleeve(forearm,along(.7),.074,.052,bare?outfit.skin:outfit.coat,12);
   m.sleeve(along(.7),wrist,.052,.041,bare?outfit.skin:outfit.coat,12);
   if(!bare||look.gloves){

@@ -243,3 +243,5 @@
  #hud:has(#squadbar:not([hidden])) #practiceFlag{left:calc(var(--px) + 126px);top:calc(var(--py) + 31px);max-width:24cqw;font-size:10px}
  #practiceFlag:not([hidden])~#squadbar{margin-top:0}
 }
+#pieces label[hidden]{display:none}
+#runnerError{position:absolute;z-index:101;bottom:3%;left:50%;transform:translateX(-50%);max-width:85%;padding:6px 12px;background:#141f2df2;color:#ffdf94;border-left:3px solid #ffc348;pointer-events:none;text-align:center;font:600 clamp(11px,2.9cqh,16px)/1.35 sans-serif}

@@ -1,18 +1,19 @@
 /* Short compositor animations. Gameplay keeps its own camera and input coordinates. */
-#intro{display:grid;place-items:center;isolation:isolate;overflow:hidden;background:#040a10;position:absolute;inset:0;z-index:1200;width:100%;height:100%;text-transform:uppercase;color:#fff1c8;animation:exitFilm 4.8s linear both}
+#intro{display:block;isolation:isolate;overflow:hidden;background:#040a10;position:absolute;inset:0;z-index:1200;width:100%;height:100%;text-transform:uppercase;color:#fff1c8;animation:exitFilm 4.8s linear both}
 #intro:active,#intro:focus{filter:none;outline:0;translate:none}
-#intro>*{grid-area:1/1;pointer-events:none}
-#intro .cityPlate{position:absolute;inset:0;background:linear-gradient(180deg,#030b165c,transparent 25%,#08141ec2 76%,#020910),linear-gradient(90deg,#0208109e,transparent 79%),var(--cover) center 47%/cover;animation:plate 4.8s ease-out both}
+#intro>*{pointer-events:none}
+/* Independent absolute layers share the full viewport, never an implicit grid track. */
+#intro .cityPlate{position:absolute;inset:0;background:linear-gradient(180deg,#030b165c,transparent 25%,#08141ec2 76%,#020910),linear-gradient(90deg,#0208109e,transparent 79%),var(--cover) center 47%/cover no-repeat;transform-origin:center;animation:plate 4.8s ease-out both}
 #intro .horizon{position:absolute;inset:0;background:radial-gradient(ellipse at 83% 34%,#ffb55469,transparent 34%);animation:glow 4.8s linear both}
-#intro .signature{width:100%;display:grid;justify-items:center;gap:1.6cqh;animation:signature 1.97s ease both}
+#intro .signature{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:1.6cqh;animation:signature 1.97s ease both}
 .signature svg{width:15.6cqh;height:15.6cqh;fill:none;stroke:#ffcf80;stroke-width:2;stroke-dasharray:310;animation:trace 1.42s cubic-bezier(.35,0,.13,1) both}
 .signature strong{font:700 min(6cqw,10.1cqh)/1.05 Barlow,sans-serif;letter-spacing:.065em;background:linear-gradient(110deg,#e5b45a 24%,#fff6d2 46%,#ce8636 61%,#eac37e 84%) 100%/215% 100%;background-clip:text;color:transparent;animation:metal 1.7s ease-out both}
 .signature em,#studioLine,#splashLine{font:700 clamp(10px,1.28cqw,22px)/1.2 Space,sans-serif;letter-spacing:.28em}
 #studioLine{color:#eee8d9;letter-spacing:.12em;text-transform:none}
 .signature em{color:#d9ac68;font-size:clamp(9px,1cqw,15px);margin-top:1.5cqh}
 #flyover{position:absolute;top:0;left:0;width:100%;height:34cqw;animation:flypast 2.92s 1.05s cubic-bezier(.38,.05,.62,.55) both}
-.filmTitle{display:flex;flex-direction:column;align-items:center;position:relative;top:6cqh;animation:titleIn 2.45s 2.2s cubic-bezier(.12,.81,.2,1) both}
-.filmTitle b{font:700 min(21cqw,33cqh)/1 Barlow,sans-serif;letter-spacing:-.036em;color:#fff7df;transform:skew(-7deg);text-shadow:0 5px 18px #0006}
+.filmTitle{display:flex;flex-direction:column;align-items:center;justify-content:center;position:absolute;inset:0;padding-top:12cqh;animation:titleIn 2.45s 2.2s cubic-bezier(.12,.81,.2,1) both}
+.filmTitle b{width:auto;height:auto;margin:0;background:none;font:700 min(21cqw,33cqh)/1 Barlow,sans-serif;letter-spacing:-.036em;color:#fff7df;transform:skew(-7deg);text-shadow:0 5px 18px #0006}
 .filmTitle b i{font-style:normal}
 #splashTail{color:var(--gold)}
 #splashLine{display:flex;align-items:center;gap:2cqw;font-size:min(2cqw,3.6cqh);margin-top:1.35cqh}
